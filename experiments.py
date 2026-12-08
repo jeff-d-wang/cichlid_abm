@@ -1,6 +1,6 @@
 """Regimes, replicate runners, run records, and milestone drivers.
 
-Run a milestone:  python3 experiments.py m2 | m3 | m4 | m4ext
+Run a milestone:  python3 experiments.py m2 | m3 | m4 | m4ext | m5
 """
 import csv
 import json
@@ -17,7 +17,7 @@ import pandas as pd
 import scipy
 
 from analysis import (band, describe_runs, dynamics_checks, dynamics_label, invasion_summary, late_summary,
-                      mean_ci, outcome_axes, plot_metric_heatmaps, replicate_means, window, late_window, paired_effect, panel_classification,
+                      mean_ci, outcome_axes, plot_k_response, plot_metric_heatmaps, replicate_means, window, late_window, paired_effect, panel_classification,
                       plot_invasion_heatmaps, to_frame)
 from config import SimConfig
 from model import STREAMS, CichlidSimulation
@@ -423,6 +423,69 @@ def milestone4_extended(out_dir="results/milestone4/extended", seed=20261209, pr
     return out
 
 
+# ---------------------------------------------------------------- Milestone 5
+M5_K = [0, 2, 5, 10]
+# (C_fight, kappa) near apparent boundaries: Milestone 3 panel points still unresolved at low and at C = 2
+# fight cost, (0.5, 2) and (2, 8); the Milestone 4 inflation boundary at the default fight cost, (1.5, 2); and the
+# Milestone 4 handicap-style point at the high fight cost, (3, 4).
+M5_POINTS = [(0.5, 2.0), (1.5, 2.0), (2.0, 8.0), (3.0, 4.0)]
+M5_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
+              "wrong_flee_rate", "mean_F_net", "frac_net_zero", "n_parent", "fallback"]
+M5_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"),
+            ("rho_display", "ρ_display = Spearman(c̃, s)"), ("rho_deceit", "ρ_deceit = Spearman(d, s)"),
+            ("resource_rate", "resource acquisition rate"), ("frac_net_zero", "fraction F_net = 0 (floor)")]
+
+
+def milestone5(out_dir="results/milestone5", seed=20261210, processes=None):
+    """Phase 2 eavesdropping ablation: k bystanders apply the Elo update after every fight or one-sided flee."""
+    out = Path(out_dir)
+    keys = ["C_fight", "kappa", "k_bystanders", "init"]
+    write_manifest(out, "milestone5/eavesdropping", PILOT, seed, replicates=M4_M, horizons=[M4_G, M4_G_MID, M4_G_LONG],
+                   points=M5_POINTS, k_values=M5_K, inits=M4_INITS, tolerances=M4_TOL,
+                   pairing="bystander keys are drawn for every k, so replicate r shares all random streams across k")
+    runs = run_frames([({"C_fight": C, "kappa": kp, "k_bystanders": k, "init": i},
+                        replace(PILOT, C_fight=C, kappa=kp, k_bystanders=k, a0=a, b0=b, G=M4_G_LONG))
+                       for C, kp in M5_POINTS for k in M5_K for i, (a, b) in M4_INITS.items()], seed, M4_M, processes)
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "k_bystanders": k, "init": "honest"},
+                           neutral_drift(C_fight=C, k_bystanders=k, G=M4_G_LONG))
+                          for C in sorted({C for C, _ in M5_POINTS}) for k in M5_K], seed, M4_M, processes)
+    honest = run_frames([({"k_bystanders": k}, regime2(k_bystanders=k, G=M4_G)) for k in M5_K], seed, M4_M, processes)
+    for name, df in (("runs", runs), ("neutral", neutral), ("honest", honest)):
+        df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
+
+    summaries, effects, axes, checks = [], [], [], []
+    for H in (M4_G, M4_G_MID, M4_G_LONG):
+        summaries.append(late_summary(runs, keys, M4_METRICS, H).assign(horizon=H))
+        reps = replicate_means(window(runs, H), keys, M5_EFFECTS)
+        base = reps.xs(0, level="k_bystanders")
+        for k in M5_K[1:]:
+            diff = reps.xs(k, level="k_bystanders") - base  # paired by (point, init, replicate)
+            for (C, kp, i), g in diff.groupby(level=["C_fight", "kappa", "init"]):
+                for m in M5_EFFECTS:
+                    e, lo, hi, n = mean_ci(g[m].dropna())
+                    effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, "k_bystanders": k, "metric": m,
+                                    "at_k0": base.loc[(C, kp, i), m].mean(), "effect": e, "ci95_lo": lo, "ci95_hi": hi,
+                                    "n_reps": n, "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0), "no detected change")})
+        for k in M5_K:
+            honest_rho = window(honest[honest["k_bystanders"] == k], M4_G).groupby("replicate")["rho_display"].mean().mean()
+            axes.append(_axes_table(runs[runs["k_bystanders"] == k], neutral[neutral["k_bystanders"] == k],
+                                    honest_rho, keys, H).assign(horizon=H))
+    for C, kp in M5_POINTS:
+        for k in M5_K:
+            p = runs[(runs["C_fight"] == C) & (runs["kappa"] == kp) & (runs["k_bystanders"] == k)]
+            c = dynamics_checks(p, list(M4_INITS), M4_G_MID, M4_G_LONG, M4_TOL).assign(C_fight=C, kappa=kp, k_bystanders=k)
+            checks.append(c.assign(dynamics=dynamics_label(c)))
+    summary = pd.concat(summaries)
+    summary.to_csv(out / "summary.csv", index=False)
+    pd.DataFrame(effects).to_csv(out / "k_effects.csv", index=False)
+    pd.concat(axes).to_csv(out / "axes.csv", index=False)
+    pd.concat(checks).to_csv(out / "dynamics_checks.csv", index=False)
+    plot_k_response(summary[(summary["horizon"] == M4_G_LONG) & (summary["init"] == "honest")], M5_PLOTS,
+                    out / "k_response.png", f"Eavesdropping: late window at G = {M4_G_LONG}, honest start, "
+                    f"M = {M4_M}; bars = 95% CI across replicates")
+    return out
+
+
 if __name__ == "__main__":
-    runs = {"m2": milestone2, "m3": milestone3, "m4": milestone4, "m4ext": milestone4_extended}
+    runs = {"m2": milestone2, "m3": milestone3, "m4": milestone4, "m4ext": milestone4_extended, "m5": milestone5}
     print("wrote", runs[sys.argv[1] if len(sys.argv) > 1 else "m2"]())

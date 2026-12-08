@@ -293,3 +293,45 @@ def dynamics_label(checks):
     if (moved & is_init).any():
         return "initialization-dependent"
     return "approximately stationary" if (checks["band"] == "within").all() else "unresolved"
+
+
+def plot_k_response(summary, specs, path, title):
+    """Late-window mean (95% CI bars) against bystander count k, one line per (C_fight, kappa) point.
+    Series carry a fixed color and a distinct marker plus the legend, so identity never rests on color; series are
+    dodged sideways so their CI bars do not overlap. The numbers are in summary.csv / k_effects.csv."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    colors, markers = ["#257de0", "#f47230", "#00b894", "#f2a600"], ["o", "s", "D", "^"]
+    points = sorted(set(zip(summary["C_fight"], summary["kappa"])))
+    ks = sorted(summary["k_bystanders"].unique())
+    ncol = 3
+    nrow = -(-len(specs) // ncol)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.8 * ncol, 3.5 * nrow), squeeze=False, constrained_layout=True)
+    for ax, (metric, label) in zip(axes.flat, specs):
+        for n, ((C, kp), col, mk) in enumerate(zip(points, colors, markers)):
+            g = summary[(summary["metric"] == metric) & (summary["C_fight"] == C) & (summary["kappa"] == kp)]
+            g = g.sort_values("k_bystanders")
+            x = g["k_bystanders"].to_numpy() + 0.22 * (n - (len(points) - 1) / 2)
+            y = g["late_mean"].to_numpy()
+            name = f"C={C:g}, κ={kp:g}"
+            ax.errorbar(x, y, yerr=[y - g["ci95_lo"].to_numpy(), g["ci95_hi"].to_numpy() - y], color=col, marker=mk,
+                        ms=8, lw=2, capsize=3, mec="#ffffff", mew=1.2, label=name)
+        ax.set_title(label, fontsize=10, color="#191919")
+        ax.set_xticks(ks, [str(k) for k in ks], fontsize=7, color="#666666")
+        ax.tick_params(axis="y", labelsize=7, colors="#666666")
+        ax.set_xlim(min(ks) - 0.8, max(ks) + 0.8)
+        ax.set_xlabel("bystanders per resolved encounter, k", fontsize=8, color="#666666")
+        ax.grid(axis="y", color="#e6e6e6", lw=0.6)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color("#9c9c9c")
+    for ax in list(axes.flat)[len(specs):]:
+        ax.axis("off")
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=len(points), fontsize=8, frameon=False)
+    fig.suptitle(title, fontsize=10, color="#191919")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
