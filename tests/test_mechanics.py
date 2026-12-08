@@ -1,0 +1,213 @@
+"""Deterministic unit tests for the engine's rules (plan §5 items 2, 3, 5, 6, 8-11)."""
+import copy
+import math
+import unittest
+import warnings
+
+import numpy as np
+
+from config import SimConfig
+from metrics import rate, spearman
+from model import CichlidSimulation, deceit_phenotype, selection_weights, win_probability
+
+
+def make_sim(seed=1, **kw):
+    return CichlidSimulation(SimConfig(**{"N": 6, "G": 1, "T": 20, **kw}), seed=seed)
+
+
+def sig(z):
+    return 1.0 / (1.0 + math.exp(-z))
+
+
+class TestConfig(unittest.TestCase):
+    def test_rejects_invalid(self):
+        for bad in ({"N": 1}, {"k_bystanders": 5, "N": 6}, {"R": 0}, {"kappa": -1}, {"delta_c": 0}):
+            with self.assertRaises(ValueError):
+                SimConfig(**bad)
+
+    def test_json_round_trip(self):
+        cfg = SimConfig(C_fight=0.7, kappa=0.3, k_bystanders=2)
+        self.assertEqual(SimConfig.from_json(cfg.to_json()), cfg)
+
+
+class TestLogisticRule(unittest.TestCase):
+    def test_win_probability_known_cases(self):
+        self.assertAlmostEqual(win_probability(2.0, 2.0, 3.0), 0.5)
+        self.assertAlmostEqual(win_probability(2.0, 1.0, 3.0), 8 / 9)
+        self.assertAlmostEqual(win_probability(2.0, 1.0, 1.0), 2 / 3)
+        self.assertAlmostEqual(win_probability(5.0, 1.0, 0.0), 0.5)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # no overflow on extreme strengths
+            self.assertEqual(win_probability(1e300, 1e-300, 5.0), 1.0)
+
+    def test_fight_probability_matches_formula(self):
+        sim = make_sim(beta0=0.3, beta1=1.2, beta2=0.7)
+        sim.c[:2], sim.d[:2] = [0.4, -0.2], [0.0, 0.5]
+        sim.ranks[0, 0], sim.ranks[0, 1] = 0.4, -0.2
+        z = 0.3 + 1.2 * (0.4 - (-0.2 + 0.5)) + 0.7 * (0.4 - (-0.2))
+        self.assertAlmostEqual(sim.fight_probability(0, 1), sig(z))
+
+    def test_shared_inflation_lowers_fight_probability(self):
+        pairs = [(i, j) for i in range(6) for j in range(6) if i != j]
+        for beta1, changes in ((1.0, True), (0.0, False)):
+            sim = make_sim(beta1=beta1)
+            sim.c[:] = np.linspace(-0.6, 0.4, 6)
+            before = [sim.fight_probability(i, j) for i, j in pairs]
+            rho = spearman(sim.c + sim.d, sim.s)
+            sim.d += 0.5
+            after = [sim.fight_probability(i, j) for i, j in pairs]
+            if changes:
+                self.assertTrue(all(x < y for x, y in zip(after, before)))
+            else:
+                self.assertEqual(after, before)
+            self.assertAlmostEqual(spearman(sim.c + sim.d, sim.s), rho)
+
+    def test_expected_payoff_formula(self):
+        """§2.3: E[dF_i] = p_i [R - p_j((1-q_i)R + C)], checked against the engine's own resolution."""
+        sim = make_sim(R=1.0, C_fight=0.8, beta0=0.2)
+        sim.c[:2] = [0.3, -0.1]
+        i, j = 0, 1
+        p_i, p_j = sim.fight_probability(i, j), sim.fight_probability(j, i)
+        q = win_probability(sim.s[i], sim.s[j], sim.cfg.gamma)
+
+        def gain(fi, fj, u):
+            s = copy.deepcopy(sim)
+            s.resolve(i, j, fi, fj, u)
+            return s.F[i] - sim.F[i]
+
+        enumerated = (p_i * p_j * (q * gain(True, True, 0.0) + (1 - q) * gain(True, True, 1.0))
+                      + p_i * (1 - p_j) * gain(True, False, 0.0)
+                      + (1 - p_i) * p_j * gain(False, True, 0.0))
+        formula = p_i * (1.0 - p_j * ((1 - q) * 1.0 + 0.8))
+        self.assertAlmostEqual(enumerated, formula)
+
+
+class TestResolution(unittest.TestCase):
+    def test_payoff_and_color_conservation(self):
+        R, C, dc = 1.0, 1.5, 0.2
+        for fi, fj, dF in ((True, True, R - 2 * C), (True, False, R), (False, True, R), (False, False, 0.0)):
+            sim = make_sim(R=R, C_fight=C, delta_c=dc)
+            F0 = sim.F.copy()
+            sim.resolve(0, 1, fi, fj, 0.5)
+            self.assertAlmostEqual((sim.F - F0).sum(), dF)
+            self.assertAlmostEqual(sim.c.sum(), 0.0)
+            self.assertTrue(np.array_equal(sim.F[2:], F0[2:]))
+        sim = make_sim(delta_c=dc)
+        sim.resolve(0, 1, True, True, 0.0)  # u=0 < q: i wins
+        self.assertEqual((sim.c[0], sim.c[1]), (dc, -dc))
+        sim = make_sim()
+        sim.resolve(0, 1, True, False, 0.0)  # one-sided: no color change
+        self.assertTrue(np.all(sim.c == 0))
+
+    def test_elo_updates_only_observer_rows(self):
+        for fi, fj, K in ((True, True, 0.5), (True, False, 0.1), (False, True, 0.1)):
+            sim = make_sim(K_fight=0.5, K_flee=0.1, k_bystanders=2)
+            sim.ranks[:] = np.random.default_rng(0).normal(size=(6, 6))
+            old = sim.ranks.copy()
+            sim.resolve(0, 1, fi, fj, 0.0, bystanders=[3, 4])
+            w, l = (0, 1) if fi else (1, 0)
+            diff = sim.ranks - old
+            for m in (w, l, 3, 4):
+                expected = K * (1 - sig(old[m, w] - old[m, l]))
+                self.assertAlmostEqual(diff[m, w], expected)
+                self.assertAlmostEqual(diff[m, l], -expected)
+            touched = np.zeros((6, 6), bool)
+            touched[np.ix_([w, l, 3, 4], [w, l])] = True
+            self.assertTrue(np.all(diff[~touched] == 0))
+
+    def test_both_flee_changes_nothing(self):
+        sim = make_sim(k_bystanders=2)
+        sim.ranks[:] = 0.3
+        state = (sim.F.copy(), sim.c.copy(), sim.ranks.copy())
+        sim.resolve(0, 1, False, False, 0.0, bystanders=[3, 4])
+        for before, after in zip(state, (sim.F, sim.c, sim.ranks)):
+            self.assertTrue(np.array_equal(before, after))
+
+    def test_bystanders_distinct_and_exclude_participants(self):
+        sim = make_sim(k_bystanders=4, T=200)
+        I, J, _, _, B = sim.draw_round_inputs()
+        self.assertTrue(np.all(I != J))
+        self.assertEqual(B.shape, (200, 4))
+        for i, j, row in zip(I, J, B):
+            self.assertEqual(len(set(row)), 4)
+            self.assertNotIn(i, row)
+            self.assertNotIn(j, row)
+
+
+class TestDeceitAndSelection(unittest.TestCase):
+    def test_deceit_phenotype(self):
+        e = math.e
+        a = np.array([0.5, 0.0, 0.0, 0.2, -0.3])
+        b = np.array([0.0, 1.0, -1.0, -1.0, 0.1])
+        s = np.array([2.0, e, e, 1 / e, 1.0])
+        np.testing.assert_allclose(deceit_phenotype(a, b, s), [0.5, 1.0, 0.0, 1.2, 0.0])
+
+    def test_cost_charged_on_clipped_phenotype(self):
+        sim = make_sim(kappa=2.0, N=3)
+        sim.s[:], sim.F[:] = [0.5, 2.0, 1.0], [10.0, 10.0, 0.5]
+        sim.d[:] = deceit_phenotype(np.array([0.3, -0.5, 1.0]), np.zeros(3), sim.s)  # [0.3, 0 (clipped), 1.0]
+        F_raw, F_net, weights, fallback = sim.selection()
+        np.testing.assert_allclose(F_raw, [10 - 2 * 0.3 / 0.5, 10.0, 0.5 - 2.0])
+        np.testing.assert_allclose(F_net, [8.8, 10.0, 0.0])
+        np.testing.assert_allclose(weights, [8.8 / 18.8, 10 / 18.8, 0.0])
+        self.assertFalse(fallback)
+
+    def test_selection_weights_and_fallback(self):
+        w, fb = selection_weights(np.array([0.0, 1.0, 3.0]))
+        np.testing.assert_allclose(w, [0, 0.25, 0.75])
+        self.assertFalse(fb)
+        self.assertAlmostEqual(1 / np.sum(w ** 2), 1.6)  # N_parent
+        w, fb = selection_weights(np.zeros(4))
+        self.assertTrue(fb)
+        self.assertFalse(np.any(np.isnan(w)))
+        np.testing.assert_allclose(w, 0.25)
+
+    def test_mutation(self):
+        sim = make_sim(sigma_m=0.0)
+        sim.a[:], sim.b[:] = np.arange(6.0), -np.arange(6.0)
+        self.assertTrue(np.all(sim.reproduce(np.eye(6)[2]) == 2))
+        self.assertTrue(np.all(sim.a == 2.0) and np.all(sim.b == -2.0))  # exact: no mutation
+
+        sim = make_sim(sigma_m=0.1, N=4000)
+        sim.reproduce(np.full(4000, 1 / 4000))
+        eps = np.concatenate([sim.a, sim.b])  # parents had a = b = 0, so children are pure noise
+        self.assertAlmostEqual(eps.std(), 0.1, delta=0.005)
+        self.assertAlmostEqual(eps.mean(), 0.0, delta=0.005)
+
+    def test_honest_invariance(self):
+        sim = CichlidSimulation(SimConfig(N=10, G=5, T=50, sigma_m=0.0), seed=3)
+        for m in sim.run():
+            self.assertEqual(m["mean_d"], 0.0)
+            self.assertTrue(np.all(sim.d == 0) and np.all(sim.a == 0) and np.all(sim.b == 0))
+
+    def test_zero_sensitivity_deceit_costs_but_changes_nothing_else(self):
+        cfg = dict(N=10, G=1, T=200, beta1=0.0, kappa=1.0, sigma_m=0.0)
+        honest = CichlidSimulation(SimConfig(**cfg), seed=5)
+        bluff = CichlidSimulation(SimConfig(**cfg, a0=0.5), seed=5)
+        s = honest.s.copy()
+        mh, mb = honest.run_generation(), bluff.run_generation()
+        for key in ("n_fights", "n_one_sided", "n_both_flee", "n_wrong_flee"):
+            self.assertEqual(mh[key], mb[key])
+        self.assertAlmostEqual(mh["mean_F_raw"] - mb["mean_F_raw"], np.mean(0.5 / s))
+
+
+class TestMetrics(unittest.TestCase):
+    def test_nan_guards(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertTrue(math.isnan(spearman(np.zeros(5), np.arange(5.0))))
+            self.assertTrue(math.isnan(rate(3, 0)))
+        self.assertAlmostEqual(spearman(np.arange(5.0), np.arange(5.0) ** 3), 1.0)
+
+    def test_accounting_identities(self):
+        sim = CichlidSimulation(SimConfig(N=20, G=3, T=300, a0=0.3, b0=0.2, sigma_m=0.1), seed=11)
+        for m in sim.run():
+            self.assertEqual(m["n_encounters"], 300)
+            self.assertEqual(m["n_fights"] + m["n_one_sided"] + m["n_both_flee"], 300)
+            self.assertEqual(m["n_resources"], m["n_fights"] + m["n_one_sided"])
+            self.assertAlmostEqual(m["var_display"], m["var_c"] + m["var_d"] + 2 * m["cov_cd"])
+            self.assertLessEqual(m["n_bluff_wins"], m["n_wrong_flee"])
+
+
+if __name__ == "__main__":
+    unittest.main()
