@@ -1,5 +1,5 @@
-"""Report figures: long-horizon trajectories (results/milestone4/extended) and receiver co-evolution
-(results/milestone6).
+"""Report figures: long-horizon trajectories (results/deceit_sweep/long_horizons) and receiver co-evolution
+(results/receiver_coevolution).
 
 Run from the repo root: python3 report/make_figures.py
 """
@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-EXT = Path("results/milestone4/extended")
+EXT = Path("results/deceit_sweep/long_horizons")
 OUT = Path("report/figures")
 
 # (label, file, C_fight, kappa, color); honest initial genotype only
@@ -49,7 +49,7 @@ def main():
     fig.savefig(OUT / "trajectories.pdf")
 
 
-M6 = Path("results/milestone6")
+RECV = Path("results/receiver_coevolution")
 ARMS = [("evolving", "Receivers evolve", "#257de0", "-"), ("fixed", "Receivers fixed ($\\beta_1 = 1$)", "#f47230", "-"),
         ("honest_senders", "Receivers evolve, no deceit", "#888888", "--")]
 POINTS = [(1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (3.0, 4.0)]
@@ -58,9 +58,9 @@ ROWS = [("mean_beta1", "Color sensitivity $\\bar\\beta_1$"), ("mean_d", "Mean de
 
 
 def receivers():
-    """Evolving vs fixed receivers at the four Milestone 6 points, honest start; mean and 95% CI over replicates.
+    """Evolving vs fixed receivers at the four receiver co-evolution points, honest start; mean and 95% CI over replicates.
     The no-deceit control (same C_fight) is drawn in the sensitivity row only."""
-    df = pd.read_parquet(M6 / "runs_timeseries.parquet")
+    df = pd.read_parquet(RECV / "runs_timeseries.parquet")
     df = df[df["init"] == "honest"]
     fig, axes = plt.subplots(len(ROWS), len(POINTS), figsize=(10, 5.6), sharex=True, sharey="row",
                              constrained_layout=True)

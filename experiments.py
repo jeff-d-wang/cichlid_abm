@@ -1,6 +1,7 @@
-"""Regimes, replicate runners, run records, and milestone drivers.
+"""Regimes, replicate runners, run records, and experiment drivers.
 
-Run a milestone:  python3 experiments.py m2 | m3 | m4 | m4ext | m5 | m6
+Run an experiment (writes results/<name>/):
+    python3 experiments.py baseline_calibration | invasion | deceit_sweep | long_horizons | eavesdropping | receiver_coevolution
 """
 import csv
 import json
@@ -88,7 +89,7 @@ def save_run(out_dir, cfg, seed, results, experiment_id):
     return out
 
 
-# ---------------------------------------------------------------- regimes (plan Milestone 2)
+# ---------------------------------------------------------------- regimes
 PILOT = SimConfig()  # N=50, G=100, T=500
 
 
@@ -131,78 +132,78 @@ def invasion_assay(cfg, a_mut, b_mut, n_mut, seed, replicates):
     return rows
 
 
-# ---------------------------------------------------------------- Milestone 2
-# 0.5 = R/2 is a provisional boundary candidate (symmetric-fight payoff zero); revisit after Milestone 3.
-M2_COSTS = {"low": 0.0, "boundary?": 0.5, "default": 1.5, "high": 3.0}
-M2_VARIANTS = {"default": {}, "gamma1": {"gamma": 1.0}, "gamma5": {"gamma": 5.0}, "beta2_0": {"beta2": 0.0},
+# ---------------------------------------------------------------- baseline calibration
+# 0.5 = R/2 is a provisional boundary candidate (symmetric-fight payoff zero); revisit after the invasion tests.
+BASELINE_COSTS = {"low": 0.0, "boundary?": 0.5, "default": 1.5, "high": 3.0}
+BASELINE_VARIANTS = {"default": {}, "gamma1": {"gamma": 1.0}, "gamma5": {"gamma": 5.0}, "beta2_0": {"beta2": 0.0},
                "F0_5": {"F0": 5.0}, "F0_20": {"F0": 20.0}, "T250": {"T": 250}, "T1000": {"T": 1000}}
-M2_METRICS = ["fight_rate", "one_sided_rate", "both_flee_rate", "resource_rate", "wrong_flee_rate",
+BASELINE_METRICS = ["fight_rate", "one_sided_rate", "both_flee_rate", "resource_rate", "wrong_flee_rate",
               "mean_F_raw", "mean_F_net", "rho_true", "rho_display", "std_c", "saturation_rate",
               "frac_raw_negative", "frac_net_zero", "fallback", "n_parent", "mean_d"]
-M2_EFFECTS = ["fight_rate", "both_flee_rate", "resource_rate", "wrong_flee_rate", "mean_F_net", "rho_true",
+BASELINE_EFFECTS = ["fight_rate", "both_flee_rate", "resource_rate", "wrong_flee_rate", "mean_F_net", "rho_true",
               "saturation_rate", "frac_net_zero"]
-M2_DRIFT = ["mean_d", "var_d", "mean_a", "std_a", "mean_b", "std_b"]
+DRIFT_METRICS = ["mean_d", "var_d", "mean_a", "std_a", "mean_b", "std_b"]
 
 
-def milestone2(out_dir="results/milestone2", seed=20261207, M=10, processes=None):
+def run_baseline_calibration(out_dir="results/baseline_calibration", seed=20261207, M=10, processes=None):
     cfgs = {"regime1": regime1(), "regime2": regime2(), "neutral_drift": neutral_drift(),
             # provisional calibration table (plan §2.1); gamma=3, delta_c=0.2 is regime2 itself
             "calib_gamma1_dc0.5": regime2(gamma=1.0, delta_c=0.5),
             "calib_gamma1_dc0.2": regime2(gamma=1.0),
             "calib_gamma1_dc0.2_flee_color": regime2(gamma=1.0, color_after_flee=True),
             "calib_gamma5_dc0.2": regime2(gamma=5.0)}
-    for C in M2_COSTS.values():
-        for v, kw in M2_VARIANTS.items():
+    for C in BASELINE_COSTS.values():
+        for v, kw in BASELINE_VARIANTS.items():
             cfgs[f"sens_C{C}_{v}_regime1"] = regime1(C_fight=C, **kw)
             cfgs[f"sens_C{C}_{v}_regime2"] = regime2(C_fight=C, **kw)
 
     results = run_configs(cfgs, seed, range(M), processes)
     out = Path(out_dir)
     for name, res in results.items():
-        save_run(out / "runs" / name, cfgs[name], seed, res, f"milestone2/{name}")
+        save_run(out / "runs" / name, cfgs[name], seed, res, f"baseline_calibration/{name}")
     frames = {name: to_frame(res) for name, res in results.items()}
 
-    base = [describe_runs(frames[n], M2_METRICS).assign(config=n) for n in cfgs if not n.startswith("sens_")]
-    base.append(describe_runs(late_window(frames["neutral_drift"]), M2_METRICS).assign(config="neutral_drift_late20"))
+    base = [describe_runs(frames[n], BASELINE_METRICS).assign(config=n) for n in cfgs if not n.startswith("sens_")]
+    base.append(describe_runs(late_window(frames["neutral_drift"]), BASELINE_METRICS).assign(config="neutral_drift_late20"))
     pd.concat(base).to_csv(out / "baseline.csv", index=False)
 
     sens, effects = [], []
-    for label, C in M2_COSTS.items():
-        for v in M2_VARIANTS:
+    for label, C in BASELINE_COSTS.items():
+        for v in BASELINE_VARIANTS:
             r1, r2 = frames[f"sens_C{C}_{v}_regime1"], frames[f"sens_C{C}_{v}_regime2"]
             cfg = cfgs[f"sens_C{C}_{v}_regime2"]
             ctx = {"cost_point": label, "C_fight": C, "variant": v,
                    "enc_per_fish": 2 * cfg.T / cfg.N, "enc_per_pair": 2 * cfg.T / (cfg.N * (cfg.N - 1))}
-            sens += [describe_runs(df, M2_METRICS).assign(regime=reg, **ctx) for reg, df in (("regime1", r1), ("regime2", r2))]
-            effects += [{**ctx, **paired_effect(r1, r2, k)} for k in M2_EFFECTS]
+            sens += [describe_runs(df, BASELINE_METRICS).assign(regime=reg, **ctx) for reg, df in (("regime1", r1), ("regime2", r2))]
+            effects += [{**ctx, **paired_effect(r1, r2, k)} for k in BASELINE_EFFECTS]
     pd.concat(sens).to_csv(out / "sensitivity.csv", index=False)
     pd.DataFrame(effects).to_csv(out / "paired_effects.csv", index=False)
 
-    g = frames["neutral_drift"].groupby("generation")[M2_DRIFT]
+    g = frames["neutral_drift"].groupby("generation")[DRIFT_METRICS]
     traj = pd.concat({"mean": g.mean(), "p05_reps": g.quantile(0.05), "p95_reps": g.quantile(0.95)}, axis=1)
     traj.columns = [f"{m}_{stat}" for stat, m in traj.columns]
     traj.to_csv(out / "neutral_drift_trajectory.csv")
     return out
 
 
-# ---------------------------------------------------------------- Milestone 3
-# (C_fight, kappa) grid shared with Milestone 4. kappa doubles so every panel mutant's cost/benefit
+# ---------------------------------------------------------------- invasion tests
+# (C_fight, kappa) grid shared with the deceit sweep. kappa doubles so every panel mutant's cost/benefit
 # crossover falls inside it: pilot expected costs E[kappa d/s] per unit kappa run from 0.025 (cond 0.2)
 # to 1.11 (flat 1.0), panel average 0.31. At kappa = 0.125 every panel cost is <= 0.14 (negligible);
 # at kappa = 32 the panel-average cost (~9.8) exceeds the per-fish encounter reward (~7.7 R per generation).
-M3_C = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
-M3_KAPPA = [0.0, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
-M3_DELTAS = (0.2, 0.5, 1.0)
-M3_PANEL = {**{f"flat_{x:g}": (x, 0.0) for x in M3_DELTAS},   # (a, b): flat bluffer
-            **{f"weak_{x:g}": (0.0, -x) for x in M3_DELTAS},  # weak fish add more
-            **{f"cond_{x:g}": (0.0, x) for x in M3_DELTAS}}   # strong fish add more (conditional signaler)
-M3_SEARCH_VALUES = [-0.5, -0.2, 0.0, 0.2, 0.5]
+GRID_C = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
+GRID_KAPPA = [0.0, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+PANEL_DELTAS = (0.2, 0.5, 1.0)
+INVASION_PANEL = {**{f"flat_{x:g}": (x, 0.0) for x in PANEL_DELTAS},   # (a, b): flat bluffer
+            **{f"weak_{x:g}": (0.0, -x) for x in PANEL_DELTAS},  # weak fish add more
+            **{f"cond_{x:g}": (0.0, x) for x in PANEL_DELTAS}}   # strong fish add more (conditional signaler)
+SEARCH_VALUES = [-0.5, -0.2, 0.0, 0.2, 0.5]
 # (C_fight, kappa) for the single-mutant joint search, read off the M = 200 panel grid: costless deceit at the
 # default fight cost; apparent panel boundaries (unresolved cells between invasion and resistance) at low,
 # default and high fight cost; and a resistant point at the default fight cost.
-M3_SEARCH_POINTS = [(1.5, 0.0), (0.5, 2.0), (1.5, 4.0), (3.0, 8.0), (1.5, 16.0)]
-M3_EXTRA = 800  # extra replicates for cells left unresolved at M (selective replication)
-M3_CONTROL_BATCHES, M3_CONTROL_SIZE = 10, 2000  # identical-mutant sanity check
+SEARCH_POINTS = [(1.5, 0.0), (0.5, 2.0), (1.5, 4.0), (3.0, 8.0), (1.5, 16.0)]
+EXTRA_REPS = 800  # extra replicates for cells left unresolved at M (selective replication)
+CONTROL_BATCHES, CONTROL_SIZE = 10, 2000  # identical-mutant sanity check
 
 
 def _invasion_job(job):
@@ -216,7 +217,7 @@ def run_invasions(jobs, processes=None):
         return pd.DataFrame([row for rows in ex.map(_invasion_job, jobs) for row in rows])
 
 
-def joint_search(points, seed, M, values=M3_SEARCH_VALUES, max_expansions=2, processes=None):
+def joint_search(points, seed, M, values=SEARCH_VALUES, max_expansions=2, processes=None):
     """Single mutant (n_mut = 1) over a x b in values^2 at each point. If the best matched effect sits on the
     grid edge, add +/- twice the current extreme (up to max_expansions times) and rerun only the new combos."""
     vals = {pt: list(values) for pt in points}
@@ -249,25 +250,25 @@ def joint_search(points, seed, M, values=M3_SEARCH_VALUES, max_expansions=2, pro
     return data, pd.DataFrame(log)
 
 
-def milestone3(out_dir="results/milestone3", seed=20261208, M=200, n_mut=2, processes=None):
+def run_invasion(out_dir="results/invasion", seed=20261208, M=200, n_mut=2, processes=None):
     out = Path(out_dir)
-    strategies = {**M3_PANEL, "control": (0.0, 0.0)}
-    write_manifest(out, "milestone3/regime3_invasion", PILOT, seed, replicates=M, n_mut=n_mut, C_grid=M3_C,
-                   kappa_grid=M3_KAPPA, panel=strategies, search_points=M3_SEARCH_POINTS,
-                   search_values=M3_SEARCH_VALUES, extra_replicates=M3_EXTRA,
-                   control_batches=[M3_CONTROL_BATCHES, M3_CONTROL_SIZE], mutant_indices=f"0..{n_mut - 1}")
+    strategies = {**INVASION_PANEL, "control": (0.0, 0.0)}
+    write_manifest(out, "invasion/regime3", PILOT, seed, replicates=M, n_mut=n_mut, C_grid=GRID_C,
+                   kappa_grid=GRID_KAPPA, panel=strategies, search_points=SEARCH_POINTS,
+                   search_values=SEARCH_VALUES, extra_replicates=EXTRA_REPS,
+                   control_batches=[CONTROL_BATCHES, CONTROL_SIZE], mutant_indices=f"0..{n_mut - 1}")
     keys = ["C_fight", "kappa"]
 
     jobs = [(replace(PILOT, C_fight=C, kappa=k), name, a, b, n_mut, seed, range(M))
-            for C in M3_C for k in M3_KAPPA for name, (a, b) in strategies.items()]
+            for C in GRID_C for k in GRID_KAPPA for name, (a, b) in strategies.items()]
     data = run_invasions(jobs, processes)
     summary = invasion_summary(data, keys)
     summary.to_csv(out / "invasion_summary.csv", index=False)
     panel_classification(summary, keys).to_csv(out / "panel_classification.csv", index=False)
 
-    # Selective replication: unresolved cells (and their grid point's control) get M3_EXTRA more replicates.
+    # Selective replication: unresolved cells (and their grid point's control) get EXTRA_REPS more replicates.
     unresolved = summary[summary["class"] == "unresolved"]
-    extra = range(M, M + M3_EXTRA)
+    extra = range(M, M + EXTRA_REPS)
     jobs = [(replace(PILOT, C_fight=C, kappa=k), m, *strategies[m], n_mut, seed, extra)
             for C, k, m in zip(unresolved.C_fight, unresolved.kappa, unresolved.mutant)]
     jobs += [(replace(PILOT, C_fight=C, kappa=k), "control", 0.0, 0.0, n_mut, seed, extra)
@@ -277,22 +278,22 @@ def milestone3(out_dir="results/milestone3", seed=20261208, M=200, n_mut=2, proc
     refined = invasion_summary(data, keys)
     refined.to_csv(out / "invasion_summary_refined.csv", index=False)
     panel_classification(refined, keys).to_csv(out / "panel_classification_refined.csv", index=False)
-    plot_invasion_heatmaps(refined, out / "invasion_heatmaps.png", list(M3_PANEL),
+    plot_invasion_heatmaps(refined, out / "invasion_heatmaps.png", list(INVASION_PANEL),
                            f"Regime 3: {n_mut} mutants in N = {PILOT.N} honest residents, one generation "
-                           f"(M = {M}; {M + M3_EXTRA} where unresolved at {M})")
+                           f"(M = {M}; {M + EXTRA_REPS} where unresolved at {M})")
 
-    # Identical-mutant sanity check at the default point: M3_CONTROL_BATCHES independent batches of
-    # M3_CONTROL_SIZE, on replicate indices disjoint from the grid's, plus the pooled estimate.
-    start = M + M3_EXTRA
-    ctrl = run_invasions([(PILOT, "control", 0.0, 0.0, n_mut, seed, range(start + i * M3_CONTROL_SIZE, start + (i + 1) * M3_CONTROL_SIZE))
-                          for i in range(M3_CONTROL_BATCHES)], processes)
-    ctrl["batch"] = (ctrl["replicate"] - start) // M3_CONTROL_SIZE
+    # Identical-mutant sanity check at the default point: CONTROL_BATCHES independent batches of
+    # CONTROL_SIZE, on replicate indices disjoint from the grid's, plus the pooled estimate.
+    start = M + EXTRA_REPS
+    ctrl = run_invasions([(PILOT, "control", 0.0, 0.0, n_mut, seed, range(start + i * CONTROL_SIZE, start + (i + 1) * CONTROL_SIZE))
+                          for i in range(CONTROL_BATCHES)], processes)
+    ctrl["batch"] = (ctrl["replicate"] - start) // CONTROL_SIZE
     rows = [dict(zip(["mean", "ci95_lo", "ci95_hi", "n"], mean_ci(g["s_mut"])), batch=b) for b, g in ctrl.groupby("batch")]
     rows.append(dict(zip(["mean", "ci95_lo", "ci95_hi", "n"], mean_ci(ctrl["s_mut"])), batch="pooled"))
     pd.DataFrame(rows).to_csv(out / "control_batches.csv", index=False)
 
-    if M3_SEARCH_POINTS:
-        sdata, slog = joint_search(M3_SEARCH_POINTS, seed, M, processes=processes)
+    if SEARCH_POINTS:
+        sdata, slog = joint_search(SEARCH_POINTS, seed, M, processes=processes)
         sdata.to_csv(out / "search_replicates.csv", index=False)
         slog.to_csv(out / "search_expansions.csv", index=False)
         pd.concat([invasion_summary(g, keys, n_panel=g["mutant"].nunique() - 1) for _, g in sdata.groupby(keys)]
@@ -300,23 +301,23 @@ def milestone3(out_dir="results/milestone3", seed=20261208, M=200, n_mut=2, proc
     return out
 
 
-# ---------------------------------------------------------------- Milestone 4
-M4_G, M4_M = 100, 30
-M4_G_MID, M4_G_LONG = 500, 1000  # extended horizons; a G = 1000 run's first 500 generations are the G = 500 run
-M4_INITS = {"honest": (0.0, 0.0), "flat_inflated": (0.5, 0.0), "positive_slope": (0.0, 0.5)}  # (a0, b0)
-# Practical tolerances, fixed from the 300-generation pilot (results/milestone4/README.md) before the main sweep.
-M4_TOL = {"inflation": 0.2,   # late d-bar above the neutral reference by more than one color step = elevated
+# ---------------------------------------------------------------- deceit evolution sweep
+G_SHORT, REPS = 100, 30
+G_MID, G_LONG = 500, 1000  # extended horizons; a G = 1000 run's first 500 generations are the G = 500 run
+INITS = {"honest": (0.0, 0.0), "flat_inflated": (0.5, 0.0), "positive_slope": (0.0, 0.5)}  # (a0, b0)
+# Practical tolerances, fixed from the 300-generation pilot (results/deceit_sweep/README.md) before the main sweep.
+TOL = {"inflation": 0.2,   # late d-bar above the neutral reference by more than one color step = elevated
           "rho": 0.1,         # late rho_display more than this below the honest baseline = degraded
           "change_d": 0.1,    # change in late d-bar across horizons, inits or the late window that counts as movement
           "change_rho": 0.1}  # same for rho_display
 # (C_fight, kappa) extended to G = 1000 with all three inits, chosen from the G = 100 sweep: costless deceit at
 # low/default/high fight cost; a still-changing inflated point; the inflation boundary at default and high fight
 # cost; resistant points with positive condition dependence (high C) and maximal deceit cost (default C).
-M4_EXTENDED = [(0.0, 0.0), (1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (1.5, 4.0), (3.0, 4.0), (3.0, 16.0), (1.5, 32.0)]
-M4_METRICS = ["mean_d", "var_d", "mean_a", "std_a", "mean_b", "std_b", "rho_display", "rho_true", "rho_deceit",
+LONG_POINTS = [(0.0, 0.0), (1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (1.5, 4.0), (3.0, 4.0), (3.0, 16.0), (1.5, 32.0)]
+EVO_METRICS = ["mean_d", "var_d", "mean_a", "std_a", "mean_b", "std_b", "rho_display", "rho_true", "rho_deceit",
               "resource_rate", "both_flee_rate", "fight_rate", "wrong_flee_rate", "bluff_win_rate", "mean_F_net",
               "frac_net_zero", "frac_raw_negative", "fallback", "n_parent", "saturation_rate", "std_c"]
-M4_HEATMAPS = [("mean_d", "mean deceit d̄", "seq"), ("mean_b", "mean slope b̄", "div"),
+SWEEP_HEATMAPS = [("mean_d", "mean deceit d̄", "seq"), ("mean_b", "mean slope b̄", "div"),
                ("rho_display", "ρ_display = Spearman(c̃, s)", "div"),
                ("rho_deceit", "ρ_deceit = Spearman(d, s)", "div"), ("resource_rate", "resource acquisition rate", "seq"),
                ("frac_net_zero", "fraction F_net = 0 (floor)", "seq")]
@@ -345,78 +346,78 @@ def _axes_table(frame, neutral, honest_rho, keys, G):
         sel = (late[keys] == pd.Series(point)).all(axis=1)
         nan_frac = late.loc[sel, ["rho_display", "rho_deceit"]].isna().mean()
         rows.append({**point, **outcome_axes(g.droplevel(list(range(len(keys)))),
-                                             nreps.loc[point["C_fight"]], honest_rho, nan_frac, M4_TOL)})
+                                             nreps.loc[point["C_fight"]], honest_rho, nan_frac, TOL)})
     return pd.DataFrame(rows)
 
 
-def milestone4(out_dir="results/milestone4", seed=20261209, processes=None):
-    """Regimes 4 and 5: deceit evolves from a = b = 0 over the Milestone 3 (C_fight, kappa) grid."""
+def run_deceit_sweep(out_dir="results/deceit_sweep", seed=20261209, processes=None):
+    """Regimes 4 and 5: deceit evolves from a = b = 0 over the invasion-test (C_fight, kappa) grid."""
     out = Path(out_dir)
     keys = ["C_fight", "kappa"]
-    write_manifest(out, "milestone4/regime5_sweep", PILOT, seed, replicates=M4_M, G=M4_G, C_grid=M3_C,
-                   kappa_grid=M3_KAPPA, tolerances=M4_TOL, late_window="final 20% of generations",
+    write_manifest(out, "deceit_sweep/regime5", PILOT, seed, replicates=REPS, G=G_SHORT, C_grid=GRID_C,
+                   kappa_grid=GRID_KAPPA, tolerances=TOL, late_window="final 20% of generations",
                    neutral_reference="beta1 = 0, kappa = 0, sigma_m as sweep, per C_fight",
                    honest_baseline="Regime 2 at C_fight = 1.5 (behavior does not depend on C_fight)")
-    sweep = run_frames([({"C_fight": C, "kappa": k}, replace(PILOT, C_fight=C, kappa=k, G=M4_G))
-                        for C in M3_C for k in M3_KAPPA], seed, M4_M, processes)
-    neutral = run_frames([({"C_fight": C, "kappa": 0.0}, neutral_drift(C_fight=C, G=M4_G)) for C in M3_C], seed, M4_M, processes)
-    honest = run_frames([({"C_fight": 1.5, "kappa": 0.0}, regime2(G=M4_G))], seed, M4_M, processes)
+    sweep = run_frames([({"C_fight": C, "kappa": k}, replace(PILOT, C_fight=C, kappa=k, G=G_SHORT))
+                        for C in GRID_C for k in GRID_KAPPA], seed, REPS, processes)
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0}, neutral_drift(C_fight=C, G=G_SHORT)) for C in GRID_C], seed, REPS, processes)
+    honest = run_frames([({"C_fight": 1.5, "kappa": 0.0}, regime2(G=G_SHORT))], seed, REPS, processes)
     for name, df in (("sweep", sweep), ("neutral", neutral), ("honest", honest)):
         df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
 
-    summary = late_summary(sweep, keys, M4_METRICS, M4_G)
+    summary = late_summary(sweep, keys, EVO_METRICS, G_SHORT)
     summary.to_csv(out / "sweep_summary.csv", index=False)
-    late_summary(neutral, keys, M4_METRICS, M4_G).to_csv(out / "neutral_summary.csv", index=False)
-    honest_rho = window(honest, M4_G).groupby("replicate")["rho_display"].mean().mean()
-    axes = _axes_table(sweep, neutral, honest_rho, keys, M4_G)
+    late_summary(neutral, keys, EVO_METRICS, G_SHORT).to_csv(out / "neutral_summary.csv", index=False)
+    honest_rho = window(honest, G_SHORT).groupby("replicate")["rho_display"].mean().mean()
+    axes = _axes_table(sweep, neutral, honest_rho, keys, G_SHORT)
     changes = summary[summary["metric"].isin(["mean_d", "rho_display"])].pivot_table(
         index=keys, columns="metric", values=["late_change_lo", "late_change_hi"])
     axes["dynamics_G100"] = [
         "transient" if any(band(changes.loc[(r.C_fight, r.kappa), ("late_change_lo", m)],
-                                changes.loc[(r.C_fight, r.kappa), ("late_change_hi", m)], M4_TOL[t]) in ("above", "below")
+                                changes.loc[(r.C_fight, r.kappa), ("late_change_hi", m)], TOL[t]) in ("above", "below")
                            for m, t in (("mean_d", "change_d"), ("rho_display", "change_rho")))
         else "unresolved (G = 100 only)" for r in axes.itertuples()]
     axes.to_csv(out / "sweep_axes.csv", index=False)
 
     # Regime 4 (kappa = 0) against the neutral reference, paired by replicate, late window.
-    r4, nl = replicate_means(window(sweep[sweep["kappa"] == 0], M4_G), ["C_fight"], M4_METRICS), \
-        replicate_means(window(neutral, M4_G), ["C_fight"], M4_METRICS)
+    r4, nl = replicate_means(window(sweep[sweep["kappa"] == 0], G_SHORT), ["C_fight"], EVO_METRICS), \
+        replicate_means(window(neutral, G_SHORT), ["C_fight"], EVO_METRICS)
     rows = []
-    for C in M3_C:
+    for C in GRID_C:
         for m in ["mean_a", "mean_b", "mean_d", "rho_display", "resource_rate", "both_flee_rate"]:
             e, lo, hi, n = mean_ci((r4.loc[C, m] - nl.loc[C, m]).dropna())
             rows.append({"C_fight": C, "metric": m, "regime4": r4.loc[C, m].mean(), "neutral": nl.loc[C, m].mean(),
                          "effect": e, "ci95_lo": lo, "ci95_hi": hi, "n_reps": n})
     pd.DataFrame(rows).to_csv(out / "regime4_vs_neutral.csv", index=False)
-    plot_metric_heatmaps(summary, M4_HEATMAPS, out / "sweep_heatmaps.png",
-                         f"Regime 5 sweep: deceit evolving from honesty, N = {PILOT.N}, G = {M4_G}, M = {M4_M}, late window = final 20%")
+    plot_metric_heatmaps(summary, SWEEP_HEATMAPS, out / "sweep_heatmaps.png",
+                         f"Regime 5 sweep: deceit evolving from honesty, N = {PILOT.N}, G = {G_SHORT}, M = {REPS}, late window = final 20%")
     return out
 
 
-def milestone4_extended(out_dir="results/milestone4/extended", seed=20261209, processes=None):
-    """Long horizons (G = 500 and 1000) and three initial conditions at M4_EXTENDED points."""
+def run_long_horizons(out_dir="results/deceit_sweep/long_horizons", seed=20261209, processes=None):
+    """Long horizons (G = 500 and 1000) and three initial conditions at LONG_POINTS points."""
     out = Path(out_dir)
     keys = ["C_fight", "kappa", "init"]
-    write_manifest(out, "milestone4/extended_horizons", PILOT, seed, replicates=M4_M, horizons=[M4_G, M4_G_MID, M4_G_LONG],
-                   points=M4_EXTENDED, inits=M4_INITS, tolerances=M4_TOL)
-    ext = run_frames([({"C_fight": C, "kappa": k, "init": i}, replace(PILOT, C_fight=C, kappa=k, a0=a, b0=b, G=M4_G_LONG))
-                      for C, k in M4_EXTENDED for i, (a, b) in M4_INITS.items()], seed, M4_M, processes)
-    Cs = sorted({C for C, _ in M4_EXTENDED})
-    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "init": "honest"}, neutral_drift(C_fight=C, G=M4_G_LONG)) for C in Cs],
-                         seed, M4_M, processes)
-    honest = run_frames([({"C_fight": 1.5, "kappa": 0.0, "init": "honest"}, regime2(G=M4_G_LONG))], seed, M4_M, processes)
+    write_manifest(out, "deceit_sweep/long_horizons", PILOT, seed, replicates=REPS, horizons=[G_SHORT, G_MID, G_LONG],
+                   points=LONG_POINTS, inits=INITS, tolerances=TOL)
+    ext = run_frames([({"C_fight": C, "kappa": k, "init": i}, replace(PILOT, C_fight=C, kappa=k, a0=a, b0=b, G=G_LONG))
+                      for C, k in LONG_POINTS for i, (a, b) in INITS.items()], seed, REPS, processes)
+    Cs = sorted({C for C, _ in LONG_POINTS})
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "init": "honest"}, neutral_drift(C_fight=C, G=G_LONG)) for C in Cs],
+                         seed, REPS, processes)
+    honest = run_frames([({"C_fight": 1.5, "kappa": 0.0, "init": "honest"}, regime2(G=G_LONG))], seed, REPS, processes)
     for name, df in (("extended", ext), ("neutral_long", neutral), ("honest_long", honest)):
         df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
 
     summaries, axes, checks = [], [], []
-    for H in (M4_G, M4_G_MID, M4_G_LONG):
-        summaries.append(late_summary(ext, keys, M4_METRICS, H).assign(horizon=H))
-        summaries.append(late_summary(neutral, keys, M4_METRICS, H).assign(horizon=H, kappa="neutral"))
+    for H in (G_SHORT, G_MID, G_LONG):
+        summaries.append(late_summary(ext, keys, EVO_METRICS, H).assign(horizon=H))
+        summaries.append(late_summary(neutral, keys, EVO_METRICS, H).assign(horizon=H, kappa="neutral"))
         honest_rho = window(honest, H).groupby("replicate")["rho_display"].mean().mean()
         axes.append(_axes_table(ext, neutral, honest_rho, keys, H).assign(horizon=H))
-    for C, k in M4_EXTENDED:
+    for C, k in LONG_POINTS:
         p = ext[(ext["C_fight"] == C) & (ext["kappa"] == k)]
-        c = dynamics_checks(p, list(M4_INITS), M4_G_MID, M4_G_LONG, M4_TOL).assign(C_fight=C, kappa=k)
+        c = dynamics_checks(p, list(INITS), G_MID, G_LONG, TOL).assign(C_fight=C, kappa=k)
         checks.append(c.assign(dynamics=dynamics_label(c)))
     pd.concat(summaries).to_csv(out / "extended_summary.csv", index=False)
     pd.concat(axes).to_csv(out / "extended_axes.csv", index=False)
@@ -424,88 +425,88 @@ def milestone4_extended(out_dir="results/milestone4/extended", seed=20261209, pr
     return out
 
 
-# ---------------------------------------------------------------- Milestone 5
-M5_K = [0, 2, 5, 10]
-# (C_fight, kappa) near apparent boundaries: Milestone 3 panel points still unresolved at low and at C = 2
-# fight cost, (0.5, 2) and (2, 8); the Milestone 4 inflation boundary at the default fight cost, (1.5, 2); and the
-# Milestone 4 handicap-style point at the high fight cost, (3, 4).
-M5_POINTS = [(0.5, 2.0), (1.5, 2.0), (2.0, 8.0), (3.0, 4.0)]
-M5_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
+# ---------------------------------------------------------------- eavesdropping ablation
+K_VALUES = [0, 2, 5, 10]
+# (C_fight, kappa) near apparent boundaries: invasion-test panel points still unresolved at low and at C = 2
+# fight cost, (0.5, 2) and (2, 8); the deceit-sweep inflation boundary at the default fight cost, (1.5, 2); and the
+# deceit-sweep handicap-style point at the high fight cost, (3, 4).
+EAVES_POINTS = [(0.5, 2.0), (1.5, 2.0), (2.0, 8.0), (3.0, 4.0)]
+EAVES_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
               "wrong_flee_rate", "mean_F_net", "frac_net_zero", "n_parent", "fallback"]
-M5_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"),
+EAVES_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"),
             ("rho_display", "ρ_display = Spearman(c̃, s)"), ("rho_deceit", "ρ_deceit = Spearman(d, s)"),
             ("resource_rate", "resource acquisition rate"), ("frac_net_zero", "fraction F_net = 0 (floor)")]
 
 
-def milestone5(out_dir="results/milestone5", seed=20261210, processes=None):
+def run_eavesdropping(out_dir="results/eavesdropping", seed=20261210, processes=None):
     """Phase 2 eavesdropping ablation: k bystanders apply the Elo update after every fight or one-sided flee."""
     out = Path(out_dir)
     keys = ["C_fight", "kappa", "k_bystanders", "init"]
-    write_manifest(out, "milestone5/eavesdropping", PILOT, seed, replicates=M4_M, horizons=[M4_G, M4_G_MID, M4_G_LONG],
-                   points=M5_POINTS, k_values=M5_K, inits=M4_INITS, tolerances=M4_TOL,
+    write_manifest(out, "eavesdropping/k_ablation", PILOT, seed, replicates=REPS, horizons=[G_SHORT, G_MID, G_LONG],
+                   points=EAVES_POINTS, k_values=K_VALUES, inits=INITS, tolerances=TOL,
                    pairing="bystander keys are drawn for every k, so replicate r shares all random streams across k")
     runs = run_frames([({"C_fight": C, "kappa": kp, "k_bystanders": k, "init": i},
-                        replace(PILOT, C_fight=C, kappa=kp, k_bystanders=k, a0=a, b0=b, G=M4_G_LONG))
-                       for C, kp in M5_POINTS for k in M5_K for i, (a, b) in M4_INITS.items()], seed, M4_M, processes)
+                        replace(PILOT, C_fight=C, kappa=kp, k_bystanders=k, a0=a, b0=b, G=G_LONG))
+                       for C, kp in EAVES_POINTS for k in K_VALUES for i, (a, b) in INITS.items()], seed, REPS, processes)
     neutral = run_frames([({"C_fight": C, "kappa": 0.0, "k_bystanders": k, "init": "honest"},
-                           neutral_drift(C_fight=C, k_bystanders=k, G=M4_G_LONG))
-                          for C in sorted({C for C, _ in M5_POINTS}) for k in M5_K], seed, M4_M, processes)
-    honest = run_frames([({"k_bystanders": k}, regime2(k_bystanders=k, G=M4_G)) for k in M5_K], seed, M4_M, processes)
+                           neutral_drift(C_fight=C, k_bystanders=k, G=G_LONG))
+                          for C in sorted({C for C, _ in EAVES_POINTS}) for k in K_VALUES], seed, REPS, processes)
+    honest = run_frames([({"k_bystanders": k}, regime2(k_bystanders=k, G=G_SHORT)) for k in K_VALUES], seed, REPS, processes)
     for name, df in (("runs", runs), ("neutral", neutral), ("honest", honest)):
         df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
 
     summaries, effects, axes, checks = [], [], [], []
-    for H in (M4_G, M4_G_MID, M4_G_LONG):
-        summaries.append(late_summary(runs, keys, M4_METRICS, H).assign(horizon=H))
-        reps = replicate_means(window(runs, H), keys, M5_EFFECTS)
+    for H in (G_SHORT, G_MID, G_LONG):
+        summaries.append(late_summary(runs, keys, EVO_METRICS, H).assign(horizon=H))
+        reps = replicate_means(window(runs, H), keys, EAVES_EFFECTS)
         base = reps.xs(0, level="k_bystanders")
-        for k in M5_K[1:]:
+        for k in K_VALUES[1:]:
             diff = reps.xs(k, level="k_bystanders") - base  # paired by (point, init, replicate)
             for (C, kp, i), g in diff.groupby(level=["C_fight", "kappa", "init"]):
-                for m in M5_EFFECTS:
+                for m in EAVES_EFFECTS:
                     e, lo, hi, n = mean_ci(g[m].dropna())
                     effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, "k_bystanders": k, "metric": m,
                                     "at_k0": base.loc[(C, kp, i), m].mean(), "effect": e, "ci95_lo": lo, "ci95_hi": hi,
                                     "n_reps": n, "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0), "no detected change")})
-        for k in M5_K:
-            honest_rho = window(honest[honest["k_bystanders"] == k], M4_G).groupby("replicate")["rho_display"].mean().mean()
+        for k in K_VALUES:
+            honest_rho = window(honest[honest["k_bystanders"] == k], G_SHORT).groupby("replicate")["rho_display"].mean().mean()
             axes.append(_axes_table(runs[runs["k_bystanders"] == k], neutral[neutral["k_bystanders"] == k],
                                     honest_rho, keys, H).assign(horizon=H))
-    for C, kp in M5_POINTS:
-        for k in M5_K:
+    for C, kp in EAVES_POINTS:
+        for k in K_VALUES:
             p = runs[(runs["C_fight"] == C) & (runs["kappa"] == kp) & (runs["k_bystanders"] == k)]
-            c = dynamics_checks(p, list(M4_INITS), M4_G_MID, M4_G_LONG, M4_TOL).assign(C_fight=C, kappa=kp, k_bystanders=k)
+            c = dynamics_checks(p, list(INITS), G_MID, G_LONG, TOL).assign(C_fight=C, kappa=kp, k_bystanders=k)
             checks.append(c.assign(dynamics=dynamics_label(c)))
     summary = pd.concat(summaries)
     summary.to_csv(out / "summary.csv", index=False)
     pd.DataFrame(effects).to_csv(out / "k_effects.csv", index=False)
     pd.concat(axes).to_csv(out / "axes.csv", index=False)
     pd.concat(checks).to_csv(out / "dynamics_checks.csv", index=False)
-    plot_k_response(summary[(summary["horizon"] == M4_G_LONG) & (summary["init"] == "honest")], M5_PLOTS,
-                    out / "k_response.png", f"Eavesdropping: late window at G = {M4_G_LONG}, honest start, "
-                    f"M = {M4_M}; bars = 95% CI across replicates")
+    plot_k_response(summary[(summary["horizon"] == G_LONG) & (summary["init"] == "honest")], EAVES_PLOTS,
+                    out / "k_response.png", f"Eavesdropping: late window at G = {G_LONG}, honest start, "
+                    f"M = {REPS}; bars = 95% CI across replicates")
     return out
 
 
-# ---------------------------------------------------------------- Milestone 6
+# ---------------------------------------------------------------- receiver co-evolution
 # Phase 3 keeps the documented receiver rule: beta1_i = max(0, theta_i) weights the whole color difference
 # (own true color - opponent display), so it is color-difference sensitivity, not opponent-specific trust.
-M6_SIGMA_BETA = 0.05  # same mutation scale as (a, b)
-# Points from Milestone 4 (all at G = 1000 there): costless deceit at the default and high fight cost; the
-# still-moving elevated point (1.5, 1); the handicap-style point (3, 4) that Milestone 4 said needs receiver tests.
-M6_POINTS = [(1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (3.0, 4.0)]
-M6_CONTROL_C = [1.5, 3.0]  # honest senders (sigma_m = 0, a = b = 0) with evolving receivers
-# Fixed from the 300-generation pilot (results/milestone6/README.md) before the main runs. Starting beta1 = 1.
-M6_TOL = {"change_beta": 0.25,  # change in late mean beta1 across horizons, inits or the late window that counts as movement
+SIGMA_BETA = 0.05  # same mutation scale as (a, b)
+# Points from the deceit sweep's long horizons (all at G = 1000 there): costless deceit at the default and high fight cost; the
+# still-moving elevated point (1.5, 1); the handicap-style point (3, 4) that the sweep said needs receiver tests.
+RECEIVER_POINTS = [(1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (3.0, 4.0)]
+RECEIVER_CONTROL_C = [1.5, 3.0]  # honest senders (sigma_m = 0, a = b = 0) with evolving receivers
+# Fixed from the 300-generation pilot (results/receiver_coevolution/README.md) before the main runs. Starting beta1 = 1.
+RECEIVER_TOL = {"change_beta": 0.25,  # change in late mean beta1 across horizons, inits or the late window that counts as movement
           "sensitivity": 0.25,  # late mean beta1 CI beyond 1 -/+ this = reduced / increased
           "lost": 0.25,         # late mean beta1 CI entirely below this = color sensitivity lost
           "amp": 0.5}           # oscillation screen: minimum swing in 25-generation means of beta1 and d-bar
-M6_METRICS = M4_METRICS + ["mean_beta1", "std_beta1", "mean_theta", "std_theta", "beta1_q05", "beta1_q50",
+RECEIVER_METRICS = EVO_METRICS + ["mean_beta1", "std_beta1", "mean_theta", "std_theta", "beta1_q05", "beta1_q50",
                            "beta1_q95", "frac_beta1_zero", "sel_theta", "sel_a", "sel_b", "mean_cost", "one_sided_rate"]
-M6_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
+RECEIVER_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
               "both_flee_rate", "wrong_flee_rate", "bluff_win_rate", "mean_F_net", "mean_cost", "frac_net_zero",
               "n_parent"]
-M6_CHECKS = (("mean_d", "change_d"), ("rho_display", "change_rho"), ("mean_beta1", "change_beta"))
+RECEIVER_CHECKS = (("mean_d", "change_d"), ("rho_display", "change_rho"), ("mean_beta1", "change_beta"))
 
 
 def _trust_job(job):
@@ -517,45 +518,45 @@ def _trust_job(job):
     return frame, final.assign(replicate=r, **labels)
 
 
-def milestone6(out_dir="results/milestone6", seed=20261211, processes=None):
+def run_receiver_coevolution(out_dir="results/receiver_coevolution", seed=20261211, processes=None):
     """Phase 3: heritable color-difference sensitivity beta1_i = max(0, theta_i) co-evolving with deceit."""
     out = Path(out_dir)
     keys = ["C_fight", "kappa", "init"]
-    write_manifest(out, "milestone6/receiver_coevolution", PILOT, seed, replicates=M4_M,
-                   horizons=[M4_G, M4_G_MID, M4_G_LONG], points=M6_POINTS, inits=M4_INITS, sigma_beta=M6_SIGMA_BETA,
-                   theta_start="cfg.beta1 = 1 for every agent", tolerances={**M4_TOL, **M6_TOL},
+    write_manifest(out, "receiver_coevolution/evolving_vs_fixed", PILOT, seed, replicates=REPS,
+                   horizons=[G_SHORT, G_MID, G_LONG], points=RECEIVER_POINTS, inits=INITS, sigma_beta=SIGMA_BETA,
+                   theta_start="cfg.beta1 = 1 for every agent", tolerances={**TOL, **RECEIVER_TOL},
                    receiver_rule="beta1_i * (own true color - opponent display): color-difference sensitivity",
                    arms="evolving (sigma_beta > 0) vs fixed (sigma_beta = 0), paired: theta mutation draws follow "
                         "(a, b) draws in the reproduction stream and are taken for every sigma_beta",
                    controls="honest senders (sigma_m = 0, a = b = 0) with evolving receivers at C_fight in "
-                            f"{M6_CONTROL_C}; neutral reference beta1 = 0, kappa = 0 per C_fight")
+                            f"{RECEIVER_CONTROL_C}; neutral reference beta1 = 0, kappa = 0 per C_fight")
     items = [({"C_fight": C, "kappa": kp, "init": i, "arm": arm},
-              replace(PILOT, C_fight=C, kappa=kp, a0=a, b0=b, G=M4_G_LONG, sigma_beta=sb))
-             for C, kp in M6_POINTS for i, (a, b) in M4_INITS.items()
-             for arm, sb in (("evolving", M6_SIGMA_BETA), ("fixed", 0.0))]
+              replace(PILOT, C_fight=C, kappa=kp, a0=a, b0=b, G=G_LONG, sigma_beta=sb))
+             for C, kp in RECEIVER_POINTS for i, (a, b) in INITS.items()
+             for arm, sb in (("evolving", SIGMA_BETA), ("fixed", 0.0))]
     items += [({"C_fight": C, "kappa": 0.0, "init": "honest", "arm": "honest_senders"},
-               replace(regime2(C_fight=C, G=M4_G_LONG), sigma_beta=M6_SIGMA_BETA)) for C in M6_CONTROL_C]
-    jobs = [(labels, cfg, seed, r) for labels, cfg in items for r in range(M4_M)]
+               replace(regime2(C_fight=C, G=G_LONG), sigma_beta=SIGMA_BETA)) for C in RECEIVER_CONTROL_C]
+    jobs = [(labels, cfg, seed, r) for labels, cfg in items for r in range(REPS)]
     with ProcessPoolExecutor(processes) as ex:
         done = list(ex.map(_trust_job, jobs, chunksize=4))
     runs = pd.concat([f for f, _ in done], ignore_index=True)
     final = pd.concat([x for _, x in done], ignore_index=True)
-    Cs = sorted({C for C, _ in M6_POINTS})
-    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "init": "honest"}, neutral_drift(C_fight=C, G=M4_G_LONG))
-                          for C in Cs], seed, M4_M, processes)
+    Cs = sorted({C for C, _ in RECEIVER_POINTS})
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "init": "honest"}, neutral_drift(C_fight=C, G=G_LONG))
+                          for C in Cs], seed, REPS, processes)
     for name, df in (("runs", runs), ("final_population", final), ("neutral", neutral)):
         df.to_parquet(out / f"{name}_timeseries.parquet" if name != "final_population" else out / f"{name}.parquet",
                       index=False)
 
     ev, fx, ctl = (runs[runs["arm"] == a].drop(columns="arm") for a in ("evolving", "fixed", "honest_senders"))
     summaries, effects, axes, checks = [], [], [], []
-    for H in (M4_G, M4_G_MID, M4_G_LONG):
+    for H in (G_SHORT, G_MID, G_LONG):
         for arm, df in (("evolving", ev), ("fixed", fx), ("honest_senders", ctl)):
-            summaries.append(late_summary(df, keys, M6_METRICS, H).assign(arm=arm, horizon=H))
-        diff = replicate_means(window(ev, H), keys, M6_EFFECTS) - replicate_means(window(fx, H), keys, M6_EFFECTS)
-        base = replicate_means(window(fx, H), keys, M6_EFFECTS)
+            summaries.append(late_summary(df, keys, RECEIVER_METRICS, H).assign(arm=arm, horizon=H))
+        diff = replicate_means(window(ev, H), keys, RECEIVER_EFFECTS) - replicate_means(window(fx, H), keys, RECEIVER_EFFECTS)
+        base = replicate_means(window(fx, H), keys, RECEIVER_EFFECTS)
         for (C, kp, i), g in diff.groupby(level=keys):  # paired by (point, init, replicate)
-            for m in M6_EFFECTS:
+            for m in RECEIVER_EFFECTS:
                 e, lo, hi, n = mean_ci(g[m].dropna())
                 effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, "metric": m,
                                 "fixed": base.loc[(C, kp, i), m].mean(), "effect": e, "ci95_lo": lo, "ci95_hi": hi,
@@ -570,26 +571,26 @@ def milestone6(out_dir="results/milestone6", seed=20261211, processes=None):
                 g = reps.loc[(r.C_fight, r.kappa, r.init)]
                 bm, blo, bhi, _ = mean_ci(g["mean_beta1"])
                 sm, slo, shi, _ = mean_ci(g["sel_theta"])
-                extra.append({"sensitivity": sensitivity_band(blo, bhi, PILOT.beta1, M6_TOL["sensitivity"], M6_TOL["lost"]),
+                extra.append({"sensitivity": sensitivity_band(blo, bhi, PILOT.beta1, RECEIVER_TOL["sensitivity"], RECEIVER_TOL["lost"]),
                               "mean_beta1": bm, "mean_beta1_lo": blo, "mean_beta1_hi": bhi,
                               "frac_beta1_zero": g["frac_beta1_zero"].mean(),
                               "selection_on_theta": {"above": "upward", "below": "downward"}.get(band(slo, shi, 0.0), "none detected"),
                               "sel_theta": sm, "sel_theta_lo": slo, "sel_theta_hi": shi})
             axes.append(pd.concat([a, pd.DataFrame(extra)], axis=1).assign(horizon=H))
-    screen = oscillation_screen(ev, keys, ["mean_beta1", "mean_d"], M6_TOL["amp"])
+    screen = oscillation_screen(ev, keys, ["mean_beta1", "mean_d"], RECEIVER_TOL["amp"])
     screen = pd.concat([screen.assign(arm="evolving"),
-                        oscillation_screen(fx, keys, ["mean_d"], M6_TOL["amp"]).assign(arm="fixed"),
-                        oscillation_screen(ctl, keys, ["mean_beta1"], M6_TOL["amp"]).assign(arm="honest_senders"),
-                        oscillation_screen(neutral, keys, ["mean_d"], M6_TOL["amp"]).assign(arm="neutral")])
+                        oscillation_screen(fx, keys, ["mean_d"], RECEIVER_TOL["amp"]).assign(arm="fixed"),
+                        oscillation_screen(ctl, keys, ["mean_beta1"], RECEIVER_TOL["amp"]).assign(arm="honest_senders"),
+                        oscillation_screen(neutral, keys, ["mean_d"], RECEIVER_TOL["amp"]).assign(arm="neutral")])
     axes = pd.concat(axes)
-    tol = {**M4_TOL, **M6_TOL}
+    tol = {**TOL, **RECEIVER_TOL}
     outcomes = []
-    for C, kp in M6_POINTS:
+    for C, kp in RECEIVER_POINTS:
         p = ev[(ev["C_fight"] == C) & (ev["kappa"] == kp)]
-        c = dynamics_checks(p, list(M4_INITS), M4_G_MID, M4_G_LONG, tol, M6_CHECKS).assign(C_fight=C, kappa=kp)
+        c = dynamics_checks(p, list(INITS), G_MID, G_LONG, tol, RECEIVER_CHECKS).assign(C_fight=C, kappa=kp)
         label = dynamics_label(c)
         checks.append(c.assign(dynamics=label))
-        last = axes[(axes["horizon"] == M4_G_LONG) & (axes["C_fight"] == C) & (axes["kappa"] == kp)]
+        last = axes[(axes["horizon"] == G_LONG) & (axes["C_fight"] == C) & (axes["kappa"] == kp)]
         osc = oscillating(screen[(screen["arm"] == "evolving") & (screen["C_fight"] == C) & (screen["kappa"] == kp)])
         moved = bool(((c["metric"] == "mean_beta1") & c["band"].isin(["above", "below"])).any())
         outcomes.append({"C_fight": C, "kappa": kp, "dynamics": label, "oscillation": osc, "beta1_moved": moved,
@@ -608,8 +609,8 @@ def milestone6(out_dir="results/milestone6", seed=20261211, processes=None):
     honest["panel"] = [name(C, kp) if a != "honest_senders" else f"honest senders, C={C:g}"
                        for C, kp, a in zip(honest["C_fight"], honest["kappa"], honest["arm"])]
     honest["arm"] = honest["arm"].replace("honest_senders", "evolving")
-    panels = [name(C, kp) for C, kp in M6_POINTS] + [f"honest senders, C={C:g}" for C in M6_CONTROL_C]
-    sub = f"N = {PILOT.N}, M = {M4_M}, honest start (a0 = b0 = 0, θ0 = 1), σ_β = {M6_SIGMA_BETA}"
+    panels = [name(C, kp) for C, kp in RECEIVER_POINTS] + [f"honest senders, C={C:g}" for C in RECEIVER_CONTROL_C]
+    sub = f"N = {PILOT.N}, M = {REPS}, honest start (a0 = b0 = 0, θ0 = 1), σ_β = {SIGMA_BETA}"
     plot_arm_trajectories(honest, panels, [("mean_beta1", "mean β1"), ("mean_d", "mean deceit d̄"),
                                            ("rho_display", "ρ_display"), ("resource_rate", "resource rate")],
                           out / "trajectories.png", f"Receiver co-evolution: replicate means, 95% CI band; {sub}")
@@ -622,11 +623,15 @@ def milestone6(out_dir="results/milestone6", seed=20261211, processes=None):
     fin["arm"] = fin["arm"].replace("honest_senders", "evolving")
     plot_final_distributions(fin, panels, [("beta1", "β1 = max(0, θ)"), ("a", "deceit intercept a"),
                                            ("b", "deceit slope b"), ("d", "deceit d")], out / "distributions.png",
-                             f"Individuals in the final population (G = {M4_G_LONG}), pooled over replicates; {sub}")
+                             f"Individuals in the final population (G = {G_LONG}), pooled over replicates; {sub}")
     return out
 
 
 if __name__ == "__main__":
-    runs = {"m2": milestone2, "m3": milestone3, "m4": milestone4, "m4ext": milestone4_extended, "m5": milestone5,
-            "m6": milestone6}
-    print("wrote", runs[sys.argv[1] if len(sys.argv) > 1 else "m2"]())
+    runs = {"baseline_calibration": run_baseline_calibration, "invasion": run_invasion, "deceit_sweep": run_deceit_sweep,
+            "long_horizons": run_long_horizons, "eavesdropping": run_eavesdropping,
+            "receiver_coevolution": run_receiver_coevolution}
+    name = sys.argv[1] if len(sys.argv) > 1 else "baseline_calibration"
+    if name not in runs:
+        sys.exit(f"unknown experiment {name!r}; choose from: {', '.join(runs)}")
+    print("wrote", runs[name]())

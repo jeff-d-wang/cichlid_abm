@@ -6,19 +6,19 @@ Cichlids settle many contests with color instead of combat. A fish that sees a b
 
 The full specification is in [cichlid_signaling_abm_plan.md](cichlid_signaling_abm_plan.md). The written report is in [report/](report/).
 
-## Status
+## Results
 
-Milestones 0 through 4 of the plan are done. Phase 2 (eavesdropping) and Phase 3 (receiver co-evolution) are not started.
+Every analysis in the plan has been run. Each folder under `results/` holds one experiment and a README with its design, findings, intervals and caveats.
 
-| Milestone | What it covers | Status | Results |
-| :--- | :--- | :--- | :--- |
-| 0 | Archive the earlier notebooks | Done | [archive/](archive/) |
-| 1 | Core engine, metrics, run records, unit tests | Done | [tests/](tests/) |
-| 2 | Pilot calibration and baseline verification | Done | [results/milestone2/](results/milestone2/README.md) |
-| 3 | Rare-mutant invasion tests | Done | [results/milestone3/](results/milestone3/README.md) |
-| 4 | Deceit evolution and the (fight cost, deceit cost) sweep | Done | [results/milestone4/](results/milestone4/README.md) |
-| 5 | Eavesdropping bystanders | Not started | |
-| 6 | Evolving receiver trust | Not started | |
+| Folder | Question it tests |
+| :--- | :--- |
+| [results/baseline_calibration/](results/baseline_calibration/README.md) | Does honest color signaling help, and is the pilot calibration sound? Baselines, sensitivity variants, neutral drift |
+| [results/invasion/](results/invasion/README.md) | Can rare deceptive mutants invade an honest population, across fight cost and deceit cost? |
+| [results/deceit_sweep/](results/deceit_sweep/README.md) | How does deceit evolve from honesty across the (fight cost, deceit cost) grid? Long-horizon runs in `long_horizons/` |
+| [results/eavesdropping/](results/eavesdropping/README.md) | Does letting bystanders learn from others' fights change deceit evolution? |
+| [results/receiver_coevolution/](results/receiver_coevolution/README.md) | Does honest signaling survive when receivers' color sensitivity also evolves? |
+
+The engine, metrics and unit tests are in the repository root and [tests/](tests/). Earlier notebooks are in [archive/](archive/).
 
 ## Research questions
 
@@ -42,17 +42,21 @@ Each generation, a population of N = 50 fish plays T = 500 pairwise encounters.
 
 The plan defines five regimes: no signaling (1), honest signaling (2), rare-mutant invasion (3), costless deceit (4), and costly deceit swept over C_fight and κ (5).
 
-## Results so far
+## Findings
 
-All results below assume fixed receivers, N = 50, and mutation σ_m = 0.05. Each milestone README gives intervals, replicate counts, and caveats.
+All results use N = 50 and mutation σ_m = 0.05, with fixed receivers unless stated. Each results README gives intervals, replicate counts, and caveats.
 
-**Honest signaling helps (Milestone 2):** At the default fight cost (C_fight = 1.5), reading color cuts the fight rate from 0.245 to 0.219, cuts wrong flees from 0.434 to 0.357, and raises mean net fitness from 10.14 to 11.17. The benefit holds under every sensitivity variant tested, and it grows with fight decisiveness, encounters per generation, and fight cost. These numbers reproduce the earlier pilot.
+**Honest signaling helps (baseline calibration):** At the default fight cost (C_fight = 1.5), reading color cuts the fight rate from 0.245 to 0.219, cuts wrong flees from 0.434 to 0.357, and raises mean net fitness from 10.14 to 11.17. The benefit holds under every sensitivity variant tested, and it grows with fight decisiveness, encounters per generation, and fight cost. These numbers reproduce the earlier pilot.
 
-**Costless bluffing invades at every fight cost (Milestone 3):** With κ = 0, every tested bluffer invades an honest population, and costlier fights make bluffing more profitable, not less, because a bluff lets the bluffer avoid those fights. As κ rises, weak-fish bluffers are suppressed first and strength-scaled signalers last. For κ ≥ 16, every tested mutant is resisted at every fight cost.
+**Costless bluffing invades at every fight cost (invasion):** With κ = 0, every tested bluffer invades an honest population, and costlier fights make bluffing more profitable, not less, because a bluff lets the bluffer avoid those fights. As κ rises, weak-fish bluffers are suppressed first and strength-scaled signalers last. For κ ≥ 16, every tested mutant is resisted at every fight cost.
 
-**Without a deceit cost, inflation never stops (Milestone 4):** Under κ = 0, mean deceit is still rising at generation 1000 from every starting point. Displays lose their rank information and can even invert (ρ_display down to −0.30). Fish back down from each other more and more, and resource acquisition falls to 0.07 to 0.31. The population ends up worse off while selection within it keeps favoring the bluffers.
+**Without a deceit cost, inflation never stops (deceit sweep):** Under κ = 0, mean deceit is still rising at generation 1000 from every starting point. Displays lose their rank information and can even invert (ρ_display down to −0.30). Fish back down from each other more and more, and resource acquisition falls to 0.07 to 0.31. The population ends up worse off while selection within it keeps favoring the bluffers.
 
-**A moderate deceit cost with costly fights produces a strength-scaled signal (Milestone 4):** At C_fight = 3 and κ = 4, deceit plateaus, its slope evolves to about b = 2, and displayed color ranks fish by strength better than earned color alone (ρ_display 0.91 against 0.69 under honest signaling). This matches the handicap-style pattern in question 3, but only as an outcome observed under fixed receivers. It is not yet shown to be a stable mechanism.
+**A moderate deceit cost with costly fights produces a strength-scaled signal (deceit sweep):** At C_fight = 3 and κ = 4, deceit plateaus, its slope evolves to about b = 2, and displayed color ranks fish by strength better than earned color alone (ρ_display 0.91 against 0.69 under honest signaling). This matches the handicap-style pattern in question 3, but only as an outcome observed under fixed receivers. It is not yet shown to be a stable mechanism.
+
+**Eavesdropping changes behavior slightly but not deceit (eavesdropping):** With up to 10 bystanders per resolved encounter, fish make slightly fewer mistaken retreats and mean net fitness rises by about 1.8%, but at the four boundary points tested, deceit, its strength dependence, and display honesty do not detectably change. The strength-scaled outcome at C_fight = 3, κ = 4 holds at every k.
+
+**When receivers evolve, costless deceit makes them stop reading color (receiver co-evolution):** At the default fight cost with κ = 0, color sensitivity is lost (91% of fish at β1 = 0) and fights return. At C_fight = 3, κ = 4, receivers instead become more sensitive (β̄1 ≈ 2.2) and displays stay informative. No point shows recurrent oscillation within 1000 generations.
 
 Main limits: only eight sweep points were run past generation 100, only two were labelled approximately stationary, and resistance is claimed only against the strategies that were tested.
 
@@ -78,42 +82,47 @@ Run the tests:
 python3 -m unittest discover tests
 ```
 
-Regenerate each milestone's results. Times are for 8 cores.
+Regenerate a results folder; the argument names the folder it writes. Times are for 8 cores.
 
 ```bash
-python3 experiments.py m2      # Milestone 2 baselines and sensitivity, about 85 s
-python3 experiments.py m3      # Milestone 3 invasion tests, about 9 min
-python3 experiments.py m4      # Milestone 4 sweep, neutral and honest references, about 6 min
-python3 experiments.py m4ext   # Milestone 4 extended horizons (G = 1000), about 15 min
+python3 experiments.py baseline_calibration   # baselines and sensitivity, about 85 s
+python3 experiments.py invasion               # rare-mutant invasion tests, about 9 min
+python3 experiments.py deceit_sweep           # sweep, neutral and honest references, about 6 min
+python3 experiments.py long_horizons          # deceit_sweep/long_horizons (G = 1000), about 15 min
+python3 experiments.py eavesdropping          # bystander ablation, about 35 min
+python3 experiments.py receiver_coevolution   # evolving receivers, about 12 min
+python3 report/make_figures.py                # report figures (needs long_horizons and receiver_coevolution)
 ```
 
-With no argument, `experiments.py` runs Milestone 2. Each run writes a `manifest.json` with the full config, seeds, random-stream mapping, git commit, and package versions. Identical seeds and configs give bitwise-identical output. Replicate-level CSV and Parquet files are git-ignored, so regenerate them with the commands above.
+With no argument, `experiments.py` runs `baseline_calibration`. Each run writes a `manifest.json` with the full config, seeds, random-stream mapping, git commit, and package versions. Identical seeds and configs give bitwise-identical output. Replicate-level CSV and Parquet files are git-ignored, so regenerate them with the commands above.
 
 ## Project layout
 
 ```text
 cichlid_abm/
-├── cichlid_signaling_abm_plan.md  # Model specification and milestone plan
+├── cichlid_signaling_abm_plan.md  # Model specification and implementation plan
 ├── config.py         # SimConfig dataclass with JSON round-trip
 ├── model.py          # Simulation engine: encounters, Elo updates, deceit, reproduction
 ├── metrics.py        # Per-generation metrics, NaN-guarded
-├── experiments.py    # Regimes, invasion assays, sweeps, milestone drivers
+├── experiments.py    # Regimes, invasion assays, sweeps, experiment drivers
 ├── analysis.py       # Aggregation across replicates, tables, heatmaps
 ├── tests/
 │   ├── test_mechanics.py  # Decision rule, payoffs, Elo, deceit phenotype, selection
 │   └── test_repro.py      # Seed determinism and serialization
 ├── results/
-│   ├── milestone2/   # Baselines, calibration, sensitivity, neutral drift
-│   ├── milestone3/   # Invasion tables, heatmaps, joint strategy search
-│   └── milestone4/   # Phase-diagram sweep and extended-horizon runs
+│   ├── baseline_calibration/  # Baselines, calibration, sensitivity, neutral drift
+│   ├── invasion/              # Invasion tables, heatmaps, joint strategy search
+│   ├── deceit_sweep/          # Phase-diagram sweep; long_horizons/ for G = 1000 runs
+│   ├── eavesdropping/         # Bystander-count ablation
+│   └── receiver_coevolution/  # Heritable receiver color sensitivity
 ├── report/           # LaTeX project report and generated tables
 └── archive/          # Earlier notebooks, kept for reference and never imported
 ```
 
 ## Roadmap
 
-- **Milestone 5:** let k ∈ {0, 2, 5, 10} bystanders watch fights and update their rank memory, at points near the invasion boundaries.
-- **Milestone 6:** make receiver color sensitivity heritable and test whether populations keep informative signaling, stop attending to color, or cycle. Before implementing this, the plan requires deciding whether evolving sensitivity to the whole color difference is the right model or whether trust should apply only to the opponent's display.
+- Invasion tests of rare receiver mutants and joint sender/receiver mutants around the strength-scaled state at C_fight = 3, κ = 4, to test whether it is stable.
+- Receivers with separate weights on their own record and on the rival's display, to model skepticism directly.
 - Add replicates (roughly 2 to 3 times M = 30) at the three extended points that are currently unresolved.
 
 ## References

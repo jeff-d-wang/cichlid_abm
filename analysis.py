@@ -17,7 +17,7 @@ def to_frame(results):
 
 
 def late_window(df, frac=0.2):
-    """Final `frac` of generations (§M4 horizon reporting)."""
+    """Final `frac` of generations (late-window horizon reporting)."""
     G = df["generation"].max() + 1
     return df[df["generation"] >= G - max(1, int(round(frac * G)))]
 
@@ -56,7 +56,7 @@ def paired_effect(df_a, df_b, metric):
     return {"metric": metric, "effect": m, "ci95_lo": lo, "ci95_hi": hi, "n_reps": n}
 
 
-# ---------------------------------------------------------------- invasion (Milestone 3)
+# ---------------------------------------------------------------- invasion tests
 def classify(lo, hi):
     if np.isnan(lo) or np.isnan(hi):
         return "undefined"
@@ -142,7 +142,7 @@ def plot_invasion_heatmaps(summary, path, mutants, title):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------- deceit evolution (Milestone 4)
+# ---------------------------------------------------------------- deceit evolution sweep
 def window(df, stop, frac=0.2):
     """Generations [stop - frac*stop, stop): the late window of a run of `stop` generations."""
     return df[(df["generation"] >= stop - int(round(frac * stop))) & (df["generation"] < stop)]
@@ -196,7 +196,7 @@ def band(lo, hi, tol):
 
 
 def outcome_axes(point_reps, neutral_reps, rho_honest, nan_frac, tol):
-    """Separate-axis description of one grid point from its late-window replicate means (plan Milestone 4).
+    """Separate-axis description of one grid point from its late-window replicate means (deceit sweep).
 
     point_reps / neutral_reps: DataFrames indexed by replicate (matched by replicate, so differences are paired).
     """
@@ -410,7 +410,7 @@ def oscillating(screen, min_frac=0.5, max_dispersion=0.5):
 
 
 def trust_outcome(sensitivity, rank, dynamics, oscillation, beta_moved):
-    """Plan Milestone 6 categories for one point, from per-init calls at the longest horizon.
+    """Receiver co-evolution outcome categories for one point, from per-init calls at the longest horizon.
     sensitivity, rank: lists over inits; beta_moved: any beta1 horizon/late/init check beyond tolerance."""
     if oscillation:
         return "recurrent oscillation"

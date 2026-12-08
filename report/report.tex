@@ -55,138 +55,157 @@ Luke Smallwood, Vivek Chelur, Ryan Joyce, William Montague, Jeffrey Wang
 \vspace{-2pt}
 Cichlid fish often settle contests with color instead of combat, which only works if color tracks strength. We
 built an agent-based model in which fish earn color by winning fights and can also add fake color, and in which the
-amount of faking evolves. When every fish is honest, reading color helps: it lowers the fight rate (0.219 against
-0.245) and raises mean fitness (11.17 against 10.14). When faking is free, it pays. Every bluffing strategy we tested
-had a fitness advantage in an honest population, and costlier fights made bluffing \emph{more} profitable, not less. Left to evolve,
-free bluffing never settled. After 1000 generations, fake color was still growing, displays no longer ranked fish by
-strength, and fish backed down from each other so often that most resources went unclaimed. A cost of faking that
-falls harder on weak fish changed this. A high cost kept faking out entirely. A moderate cost combined with costly
-fights did something less expected: faking became concentrated in strong fish, and the displayed color ranked fish by
-strength better than honest color did (rank correlation 0.91 against 0.69). Letting bystanders learn by watching
-fights changed behavior slightly but left deceit unchanged. Letting receivers evolve how much weight they give to
-color mattered more. With free bluffing, receivers stopped reading color, which brought back contests (the share of
-encounters in which a fish took the resource rose from 0.08 to 0.74) but left deceit in place. When fights were very
-costly, a minority of receivers kept reading color and deceit kept growing. With a small deceit cost, receivers turned
-down their sensitivity and deceit fell to less than half its level under fixed receivers. The strength-scaled signal
-survived, and receivers there became twice as sensitive to color. We found no cycles of bluffing and skepticism.
+amount of faking is inherited and evolves. When every fish is honest, reading color helps, lowering the fight rate
+(0.219 against 0.245) and raising mean fitness (11.17 against 10.14). When faking is free, it pays: every bluffing
+strategy we tested had a fitness advantage in an honest population, and costlier fights made bluffing \emph{more}
+profitable rather than less. Left to evolve, free bluffing never settled, and after 1000 generations fake color was
+still growing, displays no longer ranked fish by strength, and fish backed down from each other so often that most
+resources went unclaimed. A cost of faking that falls harder on weak fish changed this. A high cost kept faking out
+entirely, while a moderate cost combined with costly fights did something less expected, concentrating faking in
+strong fish until the displayed color ranked fish by strength better than honest color did (rank correlation 0.91
+against 0.69). Letting bystanders learn by watching fights changed behavior slightly but left deceit unchanged,
+whereas letting receivers evolve how much weight they give to color mattered more. With free bluffing, receivers
+stopped reading color, which brought back contests (the share of encounters in which a fish took the resource rose
+from 0.08 to 0.74) but left deceit in place, and when fights were very costly, a minority of receivers kept reading
+color and deceit kept growing. With a small deceit cost, receivers turned down their sensitivity and deceit fell to
+less than half its level under fixed receivers. The strength-scaled signal survived, with receivers there becoming
+twice as sensitive to color, and we found no cycles of bluffing and skepticism.
 
 \section{Purpose}
 Many animals avoid fights by signaling how strong they are \citep{maynardsmith1973,rohwer1975}. In the cichlid
 \textit{Astatotilapia burtoni}, dominant males are brightly colored and subordinates are drab \citep{fernald2012}, and
 males adjust their aggression and courtship to the social context \citep{desjardins2012}. These fish learn about each
 other's rank by watching fights \citep{grosenick2007}, and fish can infer relations between color cues even outside a
-social setting \citep{laloggia2022}. A signal like this is open to cheating: a
-weak fish that looks strong can win contests without fighting. If cheating is cheap, cheaters should spread until color
-means nothing. The handicap principle proposes that signals stay honest when they cost more for weak individuals than
-for strong ones \citep{zahavi1975,grafen1990}. Later work argued that what matters is the cost of \emph{deviating}
-from honesty, not the cost paid by honest signalers \citep{lachmann2001,szamado2011}.
+social setting \citep{laloggia2022}. A signal like this is open to cheating, since a weak fish that looks strong can
+win contests without fighting, and if cheating is cheap, cheaters should spread until color means nothing. The
+handicap principle proposes that signals stay honest when they cost more for weak individuals than for strong ones
+\citep{zahavi1975,grafen1990}, and later work argued that what matters is the cost of \emph{deviating} from honesty,
+not the cost paid by honest signalers \citep{lachmann2001,szamado2011}.
 
-We used simulation to ask five questions. The first three hold fixed how receivers read color:
-(1) Which bluffing strategies can invade an honest population when fights are costly?
-(2) What happens over many generations when bluffing is free?
-(3) Does a bluffing cost that is steeper for weak fish suppress bluffing and restore honest signals?
-The last two relax that assumption:
-(4) Does learning by watching other fish's contests change these outcomes?
-(5) What happens when receivers can evolve how much they rely on color?
+We used simulation to ask five questions, the first three with receivers that read color in a fixed way and the last
+two relaxing that assumption:
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item Which bluffing strategies can invade an honest population when fights are costly?
+\item What happens over many generations when bluffing is free?
+\item Does a bluffing cost that is steeper for weak fish suppress bluffing and restore honest signals?
+\item Does learning by watching other fish's contests change these outcomes?
+\item What happens when receivers can evolve how much they rely on color?
+\end{enumerate}
 
 \section{The model}
 \begin{figure}[!b]
 \centering
 \resizebox{0.97\textwidth}{!}{\input{overview.tex}}
 \caption{One generation of the model. Strength is hidden; fish see only each other's displayed color and remember past
-encounters. The deceit genotype $(a, b)$ evolves; in the receiver experiment, so does color sensitivity.}
+encounters. The deceit genotype $(a, b)$ evolves, and in the receiver experiment so does color sensitivity.}
 \label{fig:overview}
 \end{figure}
 A population of $N = 50$ fish lives through repeated generations (Fig.~\ref{fig:overview}). At the start of each one,
 every fish draws a hidden strength $s$ from a log-normal distribution, starts with fitness $F_0 = 10$ and earned color
-$c = 0$, and expresses an amount of fake color (deceit) $d = \max(0,\ a + b \ln s)$. The genotype $(a, b)$ is
-inherited. The intercept $a$ is a flat bluff that every carrier adds. The slope $b$ sets how deceit depends on
-strength: with $b < 0$ weak fish fake more, and with $b > 0$ strong fish do. A fish's displayed color is $c + d$.
+$c = 0$, and expresses an amount of fake color (deceit) $d = \max(0,\ a + b \ln s)$. In the inherited genotype
+$(a, b)$, the intercept $a$ is a flat bluff that every carrier adds, and the slope $b$ sets how deceit depends on
+strength, so that weak fish fake more when $b < 0$ and strong fish do when $b > 0$. A fish's displayed color is
+$c + d$.
 
-Each generation has $T = 500$ encounters between randomly chosen pairs. Each fish in a pair decides to fight with
+Each generation has $T = 500$ encounters between randomly chosen pairs, and each fish in a pair decides to fight with
 probability
 \[
 P(\text{fight}) = \sigma\big(\beta_1 (c_i - \tilde c_j) + \beta_2 (R_{ii} - R_{ij})\big),
 \]
 where $\sigma$ is the logistic function, $c_i$ is the fish's own earned color, $\tilde c_j$ is the rival's
 \emph{displayed} color, and $R_{ii} - R_{ij}$ is how its rating of itself compares with its rating of the rival. The
-ratings are updated after each encounter with an Elo-style rule \citep{elo1978}, so they work as memory. A fish's
-rating of itself rises after a win and falls after a loss. This is a winner-loser effect, a mechanism that drives
-hierarchy formation in earlier models \citep{sasaki2016,vanhaeringen2020}. Comparing
-one's own earned color with the rival's display means that faking makes rivals more likely to back down. If both fish
-fight, the stronger one wins with probability $s_i^\gamma / (s_i^\gamma + s_j^\gamma)$ ($\gamma = 3$). The winner gains
-the resource $R = 1$ and one color step ($\Delta c = 0.2$), the loser loses a step, and both pay the fight cost
-$C_{\text{fight}}$. If one fish flees, the other takes $R$ with no fight. If both flee, nothing happens.
+ratings are updated after each encounter with an Elo-style rule \citep{elo1978} and so work as memory: a fish's
+rating of itself rises after a win and falls after a loss, a winner-loser effect that drives hierarchy formation in
+earlier models \citep{sasaki2016,vanhaeringen2020}. Because each fish compares its own earned color with the rival's
+display, faking makes rivals more likely to back down. An encounter ends in one of three ways:
+\begin{itemize}[leftmargin=*]
+\item If both fish fight, the stronger one wins with probability $s_i^\gamma / (s_i^\gamma + s_j^\gamma)$
+($\gamma = 3$). The winner gains the resource $R = 1$ and one color step ($\Delta c = 0.2$), the loser loses a step,
+and both pay the fight cost $C_{\text{fight}}$.
+\item If one fish flees, the other takes $R$ without a fight.
+\item If both flee, nothing happens.
+\end{itemize}
 
 At the end of the generation each fish pays a deceit cost $\kappa d / s$, so the same amount of fake color costs a weak
 fish more. Parents are then drawn in proportion to net fitness, floored at zero, and offspring inherit $(a, b)$ plus
-Gaussian mutations (s.d.\ $\sigma_m = 0.05$). In the main experiments receivers do not evolve: every fish weighs
+Gaussian mutations (s.d.\ $\sigma_m = 0.05$). In the main experiments receivers do not evolve, and every fish weighs
 color the same way ($\beta_1 = \beta_2 = 1$).
 
-Two extensions relax this. With \emph{eavesdropping}, after every fight or one-sided flee, $k$ randomly chosen
-bystanders apply the same rating update to their own memory. With \emph{evolving receivers}, each fish carries a
-heritable value $\theta_i$ and uses $\beta_{1,i} = \max(0, \theta_i)$; $\theta$ starts at 1 and mutates like $(a, b)$
-(s.d.\ $\sigma_\beta = 0.05$). Because $\beta_{1,i}$ multiplies the difference between a fish's own earned color and
-the rival's display, lowering it means ignoring color altogether, not discounting the rival's display alone. We
-therefore call it \emph{color sensitivity} rather than trust. A model with separate weights on the two cues would
-answer a different question.
+Two extensions relax this assumption, one by letting $k$ randomly chosen bystanders apply the same rating update to
+their own memory after every fight or one-sided flee (\emph{eavesdropping}), and the other by giving each fish a
+heritable value $\theta_i$ that sets its sensitivity to $\beta_{1,i} = \max(0, \theta_i)$ (\emph{evolving receivers}),
+where $\theta$ starts at 1 and mutates like $(a, b)$ (s.d.\ $\sigma_\beta = 0.05$). Since $\beta_{1,i}$ multiplies the difference between a fish's own earned color
+and the rival's display, lowering it means ignoring color altogether rather than discounting only the rival's display.
+We therefore call it \emph{color sensitivity} rather than trust, because a model with separate weights on the two cues
+would answer a different question.
 
-We measure honesty with Spearman rank correlations between strength and three quantities: earned color
-($\rho_{\text{true}}$), displayed color ($\rho_{\text{display}}$), and deceit itself ($\rho_{\text{deceit}}$). A
-correlation of 1 means the quantity ranks fish perfectly by strength. Mean deceit $\bar d$ measures inflation.
+We measure honesty with Spearman rank correlations between strength and three quantities, namely earned color
+($\rho_{\text{true}}$), displayed color ($\rho_{\text{display}}$) and deceit itself ($\rho_{\text{deceit}}$), where a
+correlation of 1 means the quantity ranks fish perfectly by strength, and we measure inflation by mean deceit $\bar d$.
 
 \section{Methods}
 \subsection{Experiments}
-We ran five settings. \emph{No signaling}: fish ignore color ($\beta_1 = 0$). \emph{Honest signaling}: fish read
-color but nobody fakes it. Neither setting has mutation, so each generation is an independent repeat.
-\emph{Invasion tests}: two mutants (4\% of the population) are placed among honest residents for one generation, and
-we compare their fitness with the residents'. The mutant panel was a flat bluffer $(\delta, 0)$, a weak-fish bluffer
-$(0, -\delta)$ and a strength-scaled signaler $(0, +\delta)$, each at $\delta \in \{0.2, 0.5, 1\}$. At five
-representative points we also searched a grid of $(a, b)$ combinations with a single mutant. \emph{Free bluffing}:
-deceit evolves from $a = b = 0$ with $\kappa = 0$. \emph{Costly bluffing}: the same, over a grid of 10 fight costs
-($C_{\text{fight}}$ from 0 to 3) and 10 deceit costs ($\kappa = 0$ and 0.125 to 32, doubling). The $\kappa$ range runs
+The main experiments used five settings:
+\begin{enumerate}[leftmargin=*]
+\item \emph{No signaling}, in which fish ignore color ($\beta_1 = 0$).
+\item \emph{Honest signaling}, in which fish read color but nobody fakes it. Neither this setting nor the first has
+mutation, so each generation is an independent repeat.
+\item \emph{Invasion tests}, in which two mutants (4\% of the population) are placed among honest residents for one
+generation and we compare their fitness with the residents'. The mutant panel was a flat bluffer $(\delta, 0)$, a
+weak-fish bluffer $(0, -\delta)$ and a strength-scaled signaler $(0, +\delta)$, each at
+$\delta \in \{0.2, 0.5, 1\}$, and at five representative points we also searched a grid of $(a, b)$ combinations with
+a single mutant.
+\item \emph{Free bluffing}, in which deceit evolves from $a = b = 0$ with $\kappa = 0$.
+\item \emph{Costly bluffing}, in which deceit evolves in the same way over a grid of 10 fight costs
+($C_{\text{fight}}$ from 0 to 3) and 10 deceit costs ($\kappa = 0$ and 0.125 to 32, doubling). This $\kappa$ range runs
 from negligible costs to costs larger than a fish's total encounter rewards in a generation.
-
-Two further experiments extended the model, each over 1000 generations from three starting genotypes (below).
-\emph{Eavesdropping}: $k \in \{0, 2, 5, 10\}$ bystanders at four points near the boundaries found above,
-$(C_{\text{fight}}, \kappa) = (0.5, 2), (1.5, 2), (2, 8)$ and $(3, 4)$. \emph{Evolving receivers}: at free bluffing
-with $C_{\text{fight}} = 1.5$ and 3, the elevated-deceit point $(1.5, 1)$ and the strength-scaled point $(3, 4)$, each
-run once with evolving and once with fixed receivers, plus a control with evolving receivers and no deceit.
+\end{enumerate}
+Two further experiments extended the model, each running for 1000 generations from the three starting genotypes
+described below. The \emph{eavesdropping} experiment used $k \in \{0, 2, 5, 10\}$ bystanders at four points near the
+boundaries found above, $(C_{\text{fight}}, \kappa) = (0.5, 2), (1.5, 2), (2, 8)$ and $(3, 4)$. The
+\emph{evolving-receiver} experiment ran four points, namely free bluffing at $C_{\text{fight}} = 1.5$ and 3, the
+elevated-deceit point $(1.5, 1)$ and the strength-scaled point $(3, 4)$, once with evolving and once with fixed
+receivers, alongside a control with evolving receivers and no deceit.
 
 \subsection{Comparisons and statistics}
 Runs with the same replicate number share strengths, pairings and random draws across settings, so differences between
 settings are paired. For invasion, the selection coefficient is the mutants' mean net fitness minus the residents',
-divided by the population mean. We subtract the value for an identical ``mutant'' in the same replicate, which removes
+divided by the population mean, and we subtract the value for an identical ``mutant'' in the same replicate to remove
 luck in who drew high strength. A mutant is called \emph{invading} if the 95\% confidence interval of this effect is
-above zero and \emph{resisted} if it is below; otherwise the result is unresolved. A grid point resists the whole panel
-only if every mutant is resisted under Bonferroni-corrected intervals. We used 200 replicates per cell and 1000 where
+above zero, \emph{resisted} if it is below and unresolved otherwise, and a grid point resists the whole panel only if
+every mutant is resisted under Bonferroni-corrected intervals. We used 200 replicates per cell, raised to 1000 where
 200 left the call unresolved.
 
-Evolution runs used 30 replicates and 100 generations, summarized over the final 20\% of generations. Because mutation
+Evolution runs used 30 replicates and 100 generations, summarized over the final 20\% of generations, and all
+intervals are 95\% $t$-intervals across replicates. Because mutation
 and the $\max(0,\cdot)$ floor push $\bar d$ above zero even without selection, we compare against a \emph{neutral}
-reference in which fish ignore color and deceit is free. Before the main sweep, and using a separate pilot, we fixed
-the thresholds for calling outcomes. Inflation is \emph{elevated} if $\bar d$ exceeds the neutral value by more than
-one color step (0.2). Rank order is \emph{degraded} if $\rho_{\text{display}}$ falls more than 0.1 below the honest
-value. Eight points were extended to 1000 generations from three starting genotypes (honest, flat-inflated, and
-strength-scaled), and a point is called \emph{approximately stationary} only if every check of change over time and
-across starts stays within these tolerances. Intervals are 95\% $t$-intervals across replicates.
+reference in which fish ignore color and deceit is free. We extended eight points to 1000 generations from three
+starting genotypes (honest, flat-inflated and strength-scaled), and before the main sweep we used a separate pilot to
+fix the thresholds for calling outcomes:
+\begin{itemize}[leftmargin=*]
+\item inflation is \emph{elevated} if $\bar d$ exceeds the neutral value by more than one color step (0.2);
+\item rank order is \emph{degraded} if $\rho_{\text{display}}$ falls more than 0.1 below the honest value;
+\item a point is \emph{approximately stationary} only if every check of change over time and across starts stays within
+these tolerances.
+\end{itemize}
 
 The eavesdropping and receiver experiments compare each run with its own baseline ($k = 0$, or fixed receivers)
-under the same random draws, so their effects are paired by replicate. Before the receiver runs, a 300-generation
-pilot fixed the tolerances for sensitivity. Mean $\beta_1$ counts as \emph{lost} if its interval lies below 0.25 and
-as \emph{reduced} or \emph{increased} if it lies beyond $1 \pm 0.25$; changes smaller than 0.25 do not count as
+under the same random draws, so their effects are paired by replicate. A 300-generation pilot, run before the receiver
+experiment, fixed its tolerances: mean $\beta_1$ counts as \emph{lost} if its interval lies below 0.25 and as
+\emph{reduced} or \emph{increased} if it lies beyond $1 \pm 0.25$, while changes smaller than 0.25 do not count as
 movement. We would call a point \emph{oscillating} only if, for both $\bar\beta_1$ and $\bar d$ and from every start,
 at least half the runs showed two or more full swings of at least 0.5 with a consistent period across runs.
 
 \section{Results}
 \subsection{Honest color reduces fighting and raises fitness}
 With everyone honest, reading color lowered the fight rate, lowered how often the weaker fish won because the
-stronger one backed down, and raised mean net fitness (Table~\ref{tab:baseline}). The benefit kept its direction under every
-sensitivity variant we tried (fight decisiveness $\gamma = 1, 5$; no rank memory; $F_0 = 5, 20$; $T = 250, 1000$), and
-grew with $\gamma$, $T$ and fight cost. Reading color did not make earned color more honest: $\rho_{\text{true}}$ was
-slightly lower, because fish that avoid fights earn less color. At $C_{\text{fight}} = 3$, about a quarter of honest
-signalers ended a generation at zero fitness, which concentrates reproduction in fewer parents (29 of 50 on average). Results at
-the highest fight cost should be read with this in mind.
+stronger one backed down, and raised mean net fitness (Table~\ref{tab:baseline}). The benefit kept its direction under
+every sensitivity variant we tried (fight decisiveness $\gamma = 1, 5$; no rank memory; $F_0 = 5, 20$;
+$T = 250, 1000$) and grew with $\gamma$, $T$ and fight cost. Reading color did not make earned color more honest,
+though: $\rho_{\text{true}}$ was slightly lower, because fish that avoid fights earn less color. At
+$C_{\text{fight}} = 3$, about a quarter of honest signalers ended a generation at zero fitness, which concentrates
+reproduction in fewer parents (29 of 50 on average), so results at the highest fight cost should be read with this
+in mind.
 
 \begin{table}[!tbp]
 \centering\small
@@ -198,23 +217,26 @@ of 100 generations). Wrong flee: one fish backs down and the weaker fish takes t
 
 \subsection{Free bluffing invades, and costly fights make it worse}
 With $\kappa = 0$, every bluffer in the panel invaded an honest population at every fight cost
-(Fig.~\ref{fig:invasion}, Table~\ref{tab:panel}). Its advantage grew with the fight cost: for the flat bluffer with
-$\delta = 1$, the selection coefficient rose from +0.07 at $C_{\text{fight}} = 0$ to +0.31 at 1.5 and +0.97 at 3.
-Costly fights did not protect honesty. They raised the value of a bluff, because a bluff lets the bluffer avoid those
-fights. The largest gain in the joint search came from a large flat bluff ($a = 2$, $b = -0.5$; +0.60), at the edge of
+(Fig.~\ref{fig:invasion}, Table~\ref{tab:panel}), and its advantage grew with the fight cost: for the flat bluffer
+with $\delta = 1$, the selection coefficient rose from +0.07 at $C_{\text{fight}} = 0$ to +0.31 at 1.5 and +0.97 at 3.
+Instead of protecting honesty, costly fights raised the value of a bluff, because a bluff lets the bluffer avoid those
+fights. The largest gain in the joint search came from a large flat bluff ($a = 2$, $b = -0.5$; +0.60) at the edge of
 the searched range, so even larger bluffs may pay more.
 
-Raising $\kappa$ removed the bluffers in order. Weak-fish bluffers were resisted everywhere at $\kappa = 4$, flat
-bluffers still invaded at $\kappa = 4$ when $C_{\text{fight}} \ge 2$ but not at $\kappa = 8$, and strength-scaled
-signalers lasted longest, still invading
-at $C_{\text{fight}} \ge 2.5$ when $\kappa = 8$. This order is expected from a cost of $\kappa d/s$: a strength-scaled
-signaler puts its fake color on strong fish, for whom it is cheap. From $\kappa = 16$ every tested mutant was resisted
-at every fight cost. Near the boundaries, the best candidates in the joint search were also strength-scaled strategies,
-but none invaded once the intervals were corrected for the number of strategies tested.
+Raising $\kappa$ removed the bluffers in the order that a cost of $\kappa d/s$ predicts, since a strength-scaled
+signaler puts its fake color on strong fish, for whom it is cheap:
+\begin{enumerate}[leftmargin=*]
+\item weak-fish bluffers were resisted everywhere at $\kappa = 4$;
+\item flat bluffers still invaded at $\kappa = 4$ when $C_{\text{fight}} \ge 2$, but not at $\kappa = 8$;
+\item strength-scaled signalers lasted longest, still invading at $C_{\text{fight}} \ge 2.5$ when $\kappa = 8$.
+\end{enumerate}
+From $\kappa = 16$ every tested mutant was resisted at every fight cost. Near the boundaries, the best candidates in the
+joint search were also strength-scaled strategies, but none invaded once the intervals were corrected for the number
+of strategies tested.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=0.92\textwidth]{../results/milestone3/invasion_heatmaps.png}
+\includegraphics[width=0.92\textwidth]{../results/invasion/invasion_heatmaps.png}
 \caption{Invasion of an honest population by rare mutants. Rows: flat bluffers, weak-fish bluffers and strength-scaled
 (conditional) signalers; columns: increasing deceit amount $\delta$. Color: selection coefficient relative to an
 identical control (red, mutant gains). $+$ invading, $-$ resisted, blank unresolved.}
@@ -231,15 +253,15 @@ mutant is resisted (Bonferroni-corrected). ?: unresolved. R means resistant to t
 
 \subsection{Without a deceit cost, inflation runs away}
 When deceit could evolve freely, it rose above the neutral reference at every fight cost, and faster when fights cost
-more (Fig.~\ref{fig:traj}). The increase was mostly in the intercept $a$, so it was a flat bluff rather than a
+more (Fig.~\ref{fig:traj}). The increase was mostly in the intercept $a$, making it a flat bluff rather than a
 strength-dependent one. After 100 generations at $C_{\text{fight}} = 3$, mean deceit was 1.11 above neutral,
-$\rho_{\text{display}}$ had fallen by 0.59, and the share of encounters in which anyone took the resource fell from
-0.75 to 0.39, because both fish backed down more often. Over 1000 generations it never settled
-(Table~\ref{tab:extended}). Mean deceit was still rising from every starting genotype, displays no longer ranked fish
-reliably by strength, and only 7--31\% of encounters awarded the resource. At $C_{\text{fight}} = 1.5$,
-$\rho_{\text{display}}$ averaged $-0.30$, but an independent set of 30 runs with a different seed gave $+0.13$, and
-single runs ranged from about $-0.9$ to $+0.9$. Whatever correlation is left after the runaway is not reproducible in
-sign. The population as a whole was worse off, yet within it the bluffers kept out-reproducing everyone else.
+$\rho_{\text{display}}$ had fallen by 0.59, and the share of encounters in which anyone took the resource had fallen
+from 0.75 to 0.39 as both fish backed down more often. Over 1000 generations deceit never settled
+(Table~\ref{tab:extended}): it was still rising from every starting genotype, displays no longer ranked fish reliably
+by strength, and only 7--31\% of encounters awarded the resource. At $C_{\text{fight}} = 1.5$, $\rho_{\text{display}}$
+averaged $-0.30$, but an independent set of 30 runs with a different seed gave $+0.13$ and single runs ranged from
+about $-0.9$ to $+0.9$, so whatever correlation is left after the runaway is not reproducible in sign. The population
+as a whole was worse off, yet within it the bluffers kept out-reproducing everyone else.
 
 \begin{figure}[!tbp]
 \centering
@@ -252,24 +274,24 @@ percentile across replicates. Neutral drift: fish ignore color and deceit is fre
 \subsection{A deceit cost can turn a bluff into a strength signal}
 Across the grid (Fig.~\ref{fig:sweep}), inflation stayed elevated only when the deceit cost was low, and the cost
 needed to stop it rose with fight cost: $\kappa \le 0.25$ still allowed inflation at $C_{\text{fight}} = 0.75$, and
-$\kappa \le 4$ at $C_{\text{fight}} = 3$. Rank order degraded wherever inflation was elevated and was kept for
-$\kappa \ge 4$. For $\kappa \ge 8$, mean deceit ended 0.15--0.28 \emph{below} the neutral reference, so the cost removed
-even the deceit that mutation alone would produce.
+$\kappa \le 4$ did at $C_{\text{fight}} = 3$. Rank order degraded wherever inflation was elevated and was kept for
+$\kappa \ge 4$, and for $\kappa \ge 8$ mean deceit ended 0.15--0.28 \emph{below} the neutral reference, so the cost
+removed even the deceit that mutation alone would produce.
 
 Between these regions, for $\kappa$ from 2 to 16 at $C_{\text{fight}} \ge 1.25$, expressed deceit was positively
-correlated with strength. The clearest case was $C_{\text{fight}} = 3$, $\kappa = 4$ (Table~\ref{tab:extended}).
-There, mean deceit leveled off near 0.85 after about 500 generations, the slope $\bar b$ evolved to about 2, and deceit
-ranked fish almost perfectly by strength ($\rho_{\text{deceit}} = 0.93$). The displayed color ranked fish better than
-honest earned color does ($\rho_{\text{display}} = 0.91$ against 0.69). Fake color had become an amplifier of true
-strength. The same happened more weakly at $C_{\text{fight}} = 1.5$, $\kappa = 4$ ($\rho_{\text{display}} = 0.75$).
-The three moderate-cost points in Table~\ref{tab:extended} showed no detectable change, but their intervals were too wide to call them stationary.
-Only the two high-cost points, where almost no deceit was expressed, met that standard. Starting genotype mattered at
-one point only: with free fights and free deceit, a population that started inflated stayed 0.9 above one that started
-honest.
+correlated with strength. The clearest case was $C_{\text{fight}} = 3$, $\kappa = 4$ (Table~\ref{tab:extended}), where
+mean deceit leveled off near 0.85 after about 500 generations, the slope $\bar b$ evolved to about 2, and deceit ranked
+fish almost perfectly by strength ($\rho_{\text{deceit}} = 0.93$). The displayed color there ranked fish better than
+honest earned color does ($\rho_{\text{display}} = 0.91$ against 0.69), so fake color had become an amplifier of true
+strength, and the same happened more weakly at $C_{\text{fight}} = 1.5$, $\kappa = 4$ ($\rho_{\text{display}} = 0.75$).
+The three moderate-cost points in Table~\ref{tab:extended} showed no detectable change, but their intervals were too
+wide to call them stationary, and only the two high-cost points, where almost no deceit was expressed, met that
+standard. Starting genotype mattered at one point only: with free fights and free deceit, a population that started
+inflated stayed 0.9 above one that started honest.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\textwidth]{../results/milestone4/sweep_heatmaps.png}
+\includegraphics[width=\textwidth]{../results/deceit_sweep/sweep_heatmaps.png}
 \caption{Outcomes of deceit evolution over fight cost and deceit cost (30 replicates, final 20 of 100 generations).
 Numbers in cells are 95\% CI half-widths. The last panel shows the fraction of fish ending a generation at zero
 fitness.}
@@ -286,48 +308,55 @@ free deceit ($\kappa = 0$), single runs range from about $-0.9$ to $+0.9$ in bot
 \end{table}
 
 \subsection{Invasion and evolution tell the same story}
-The two approaches agree in outline. Free deceit invades and then inflates without limit. High deceit costs resist
-every tested mutant and keep evolved deceit below neutral. In the band between, only strength-scaled signalers
-invade, and evolution produces strength-scaled displays. The exact boundaries differ. At $C_{\text{fight}} = 1.5$,
-$\kappa = 4$, strength-scaled mutants invade, yet evolved inflation is low, because those mutants carry little fake
-color on average. Invasion at 4\% frequency for one generation is a different question from long-run evolution with
-ongoing mutation, so we did not expect identical boundaries.
+The two approaches agree in outline:
+\begin{itemize}[leftmargin=*]
+\item free deceit invades and then inflates without limit;
+\item high deceit costs resist every tested mutant and keep evolved deceit below neutral;
+\item in the band between, only strength-scaled signalers invade, and evolution produces strength-scaled displays.
+\end{itemize}
+The exact boundaries differ, however: at $C_{\text{fight}} = 1.5$, $\kappa = 4$, strength-scaled mutants invade, yet
+evolved inflation is low because those mutants carry little fake color on average. Invasion at 4\% frequency for one
+generation is a different question from long-run evolution with ongoing mutation, so we did not expect identical
+boundaries.
 
 \subsection{Eavesdropping changes behavior, not deceit}
 With everyone honest, ten bystanders per encounter (a fifth of the population) slightly lowered the fight rate (by
-0.004) and the wrong-flee rate (by 0.006) and raised mean net fitness by 0.20, about 2\%, all with tight intervals.
-They did not make earned color more honest. When deceit could evolve, bystanders made no detectable difference. Of
-36 paired comparisons per measure at generation 1000 (four points, three values of $k$, three starts), mean deceit
-shifted in one and $\rho_{\text{display}}$ in one, about what chance alone gives at 95\% coverage. The strength-scaled
-signal at $(3, 4)$ was the same for every $k$. Where intervals were wide, shifts of up to about 0.1 in $\bar d$
-cannot be excluded.
+0.004) and the wrong-flee rate (by 0.006) and raised mean net fitness by 0.20, about 2\%, all with tight intervals,
+although they did not make earned color more honest. When deceit could evolve, bystanders made no detectable
+difference: of 36 paired comparisons per measure at generation 1000 (four points, three values of $k$, three starts),
+mean deceit shifted in one and $\rho_{\text{display}}$ in one, about what chance alone gives at 95\% coverage, and the
+strength-scaled signal at $(3, 4)$ was the same for every $k$. Where intervals were wide, however, shifts of up to
+about 0.1 in $\bar d$ cannot be excluded.
 
 \subsection{Evolving receivers neutralize free bluffing instead of removing it}
-Without deceit, selection steadily increased color sensitivity. $\bar\beta_1$ rose from 1 to 4.4
-($C_{\text{fight}} = 1.5$) and 5.5 ($C_{\text{fight}} = 3$) by generation 1000 and was still rising
+Without deceit, selection steadily increased color sensitivity, with $\bar\beta_1$ rising from 1 to 4.4
+($C_{\text{fight}} = 1.5$) and 5.5 ($C_{\text{fight}} = 3$) by generation 1000 and still rising
 (Fig.~\ref{fig:receivers}, Table~\ref{tab:receivers}). The selection differential on sensitivity matched the observed
-rise, so this is selection, not drift. Any fall in sensitivity at the other points happens against this pressure.
+rise, which marks the increase as selection rather than drift and means that any fall in sensitivity at the other
+points happens against this pressure.
 
-With free bluffing at $C_{\text{fight}} = 1.5$, deceit inflated first and sensitivity then collapsed: by generation 500,
-77--91\% of fish ignored color completely. Contests came back, and the share of encounters in which a fish took the
-resource rose from 0.08 with fixed receivers to 0.74. Deceit was not removed. With no effect left, it drifted upward,
-though it stayed below its level under fixed receivers. At $C_{\text{fight}} = 3$, sensitivity fell only to about 0.45:
-41\% of fish ignored color and the rest kept using it, because backing down is worth more when a fight costs three
-times the resource. That responsive minority kept bluffing profitable. Deceit ended \emph{higher} than with fixed
-receivers (by 0.84) and was still rising.
+With free bluffing at $C_{\text{fight}} = 1.5$, deceit inflated first and sensitivity then collapsed, so that by
+generation 500, 77--91\% of fish ignored color completely. Contests came back, and the share of encounters in which a
+fish took the resource rose from 0.08 with fixed receivers to 0.74. Deceit itself was not removed: with no effect
+left, it drifted upward, though it stayed below its level under fixed receivers. At $C_{\text{fight}} = 3$,
+sensitivity fell only to about 0.45, with 41\% of fish ignoring color and the rest still using it, because backing
+down is worth more when a fight costs three times the resource. That responsive minority kept bluffing profitable, and
+deceit ended \emph{higher} than with fixed receivers (by 0.84) and was still rising.
 
-A small deceit cost ($\kappa = 1$) let receivers push deceit back. Sensitivity fell to about 0.5. Deceit then dropped
+A small deceit cost ($\kappa = 1$) let receivers push deceit back: after sensitivity fell to about 0.5, deceit dropped
 from a peak near 1 to 0.67, less than half its value under fixed receivers, and displays again ranked fish by strength
-($\rho_{\text{display}} = 0.72$). This point was still changing at generation 1000. At the strength-scaled point
-($C_{\text{fight}} = 3$, $\kappa = 4$), receivers became \emph{more} sensitive ($\bar\beta_1 \approx 2.2$). Deceit
-stayed low and tied to strength ($\rho_{\text{deceit}} = 0.80$), and displays stayed more informative than earned
-color in the no-deceit control (0.81 against 0.62). Compared with fixed receivers, the deceit slope was shallower and
-displays slightly less ordered (0.81 against 0.90), but mean fitness was 1.5 higher and fewer fish ended at zero
-fitness. Whether sensitivity had stopped rising there is unresolved.
+($\rho_{\text{display}} = 0.72$), although this point was still changing at generation 1000.
 
-No point showed cycles of bluffing and skepticism. Repeated swings in mean deceit at $(1.5, 1)$ were as common with
-fixed receivers as with evolving ones, and at $(3, 4)$ swings in sensitivity did not carry deceit with them.
-Individual runs showed one excursion or steady drift. This resembles our earlier allele-based model, in which
+At the strength-scaled point ($C_{\text{fight}} = 3$, $\kappa = 4$), receivers instead became \emph{more} sensitive
+($\bar\beta_1 \approx 2.2$), while deceit stayed low and tied to strength ($\rho_{\text{deceit}} = 0.80$) and displays
+stayed more informative than earned color in the no-deceit control (0.81 against 0.62). Compared with fixed receivers,
+the deceit slope was shallower and displays were slightly less ordered (0.81 against 0.90), but mean fitness was 1.5
+higher and fewer fish ended at zero fitness; we could not resolve whether sensitivity had stopped rising there.
+
+No point showed cycles of bluffing and skepticism:
+repeated swings in mean deceit at $(1.5, 1)$ were as common with
+fixed receivers as with evolving ones, swings in sensitivity at $(3, 4)$ did not carry deceit with them, and
+individual runs showed a single excursion or steady drift. This resembles our earlier allele-based model, in which
 skeptics nearly fixed and bluffing then swung freely, although the mechanics differ too much to compare numbers.
 
 \begin{figure}[!tbp]
@@ -348,45 +377,54 @@ evolving / fixed receivers. All three starting genotypes gave the same sensitivi
 \end{table}
 
 \section{Discussion}
-\textbf{Answers to the five questions:} (1) When bluffing is free, every bluffer we tested invades, and costly
-fights help the bluffer: avoiding a fight is worth more when fights hurt. (2) Free bluffing inflates without limit,
-destroys the rank information in color, and leaves resources unclaimed as fish defer to each other. Selection acts
-within the population, so this collective loss does nothing to stop it. (3) A strength-dependent cost does restore
-honest signaling. Weak-fish bluffing disappears first, and at high cost all deceit does. At moderate cost with costly
-fights, deceit survives but becomes concentrated in strong fish, and the display carries more information about
-strength than earned color alone. This matches the handicap pattern. The state also survived evolving receivers,
-which became more sensitive to color there, but we have not tested whether it resists rare mutant senders or
-receivers. In the high-cost region, almost no deceit is
-expressed, so the cost keeps signals honest while very little of it is actually paid, in line with the argument that
-the cost of deviating is what counts \citep{lachmann2001,szamado2011}. (4) Watching other fish's contests slightly
-improves decisions but does not change how deceit evolves. A likely reason, not tested here, is that ratings spread by
-watching mostly duplicate what earned color already says. (5) Evolving receivers stop free bluffing from doing harm
-by ignoring color, not by removing deceit. Without a cost, deceit then persists with no effect on behavior. With a
-small cost, losing its audience makes it decline. Where fights are very costly, the value of avoiding fights keeps
-some receivers attentive, and deceit keeps growing. Honest, strength-scaled signaling survived receiver evolution.
+\textbf{Answers to the five questions:}
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item When bluffing is free, every bluffer we tested invades, and costly fights help the bluffer, because avoiding a
+fight is worth more when fights hurt.
+\item Free bluffing inflates without limit, destroys the rank information in color and leaves resources unclaimed as
+fish defer to each other. Because selection acts within the population, this collective loss does nothing to stop it.
+\item A strength-dependent cost does restore honest signaling: weak-fish bluffing disappears first, and at high cost
+all deceit does. At moderate cost with costly fights, deceit survives but becomes concentrated in strong fish, and the
+display carries more information about strength than earned color alone. This matches the handicap pattern, and the
+state also survived evolving receivers, which became more sensitive to color there, although we have not tested
+whether it resists rare mutant senders or receivers. In the high-cost region almost no deceit is expressed, so the
+cost keeps signals honest while very little of it is actually paid, in line with the argument that the cost of
+deviating is what counts \citep{lachmann2001,szamado2011}.
+\item Watching other fish's contests slightly improves decisions but does not change how deceit evolves, likely
+(though we did not test this) because ratings spread by watching mostly duplicate what earned color already says.
+\item Evolving receivers stop free bluffing from doing harm by ignoring color, not by removing deceit. Without a cost,
+deceit then persists with no effect on behavior, while with a small cost, losing its audience makes it decline. Where
+fights are very costly, the value of avoiding fights keeps some receivers attentive and deceit keeps growing, whereas
+honest, strength-scaled signaling survived receiver evolution.
+\end{enumerate}
 
-\textbf{Limitations:} (i) Receivers evolve only their overall sensitivity to the color difference. Receivers that
-discount the rival's display while still trusting their own record, or that learn within a lifetime, may behave
-differently. We did not test whether the evolved states resist rare mutant receivers or joint sender--receiver
-mutants. (ii) We used one population size ($N = 50$) and one
-mutation size. (iii) The full grid ran for only 100 generations, where most points were still changing or unresolved.
-Only eight points were followed to 1000 generations, and only two met our standard for stationarity. (iv) Invasion
-calls cover the tested strategies at one mutant frequency for one generation. They say nothing about fixation or about
-strategies outside the tested set. We added replicates only where calls were unresolved, which slightly favors
-reaching a call. (v) At the highest fight cost, many fish end a generation at zero fitness, which distorts selection
-there. (vi) We tuned fight decisiveness so that earned color would be informative. The model is not calibrated to
+\textbf{Limitations:}
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item Receivers evolve only their overall sensitivity to the color difference, so receivers that discount the rival's
+display while still trusting their own record, or that learn within a lifetime, may behave differently. We also did
+not test whether the evolved states resist rare mutant receivers or joint mutants of senders and receivers.
+\item We used one population size ($N = 50$) and one mutation size.
+\item The full grid ran for only 100 generations, where most points were still changing or unresolved, and only eight
+points were followed to 1000 generations, of which only two met our standard for stationarity.
+\item Invasion calls cover the tested strategies at one mutant frequency for one generation and say nothing about
+fixation or about strategies outside the tested set. We added replicates only where calls were unresolved, which
+slightly favors reaching a call.
+\item At the highest fight cost, many fish end a generation at zero fitness, which distorts selection there.
+\item We tuned fight decisiveness so that earned color would be informative rather than calibrating the model to
 measured cichlid behavior, and biological claims would need empirical tests.
+\end{enumerate}
 
 \textbf{Next steps:} Receivers with separate weights on their own record and on the rival's display would test
-skepticism directly. Invasion tests of mutant receivers and senders around the strength-scaled state would test
-whether it is stable, and longer runs would settle the points still changing at generation 1000. Bystanders who
-discount what they see, or who also learn from standoffs, are an untested form of the observational learning real
-cichlids use \citep{grosenick2007}.
+skepticism directly, and invasion tests of mutant receivers and senders around the strength-scaled state would test
+whether it is stable. Longer runs would settle the points still changing at generation 1000, and bystanders who
+discount what they see, or who also learn from standoffs, would model forms of the observational learning real
+cichlids use \citep{grosenick2007} that we have not yet tested.
 
-\textbf{Reproducibility:} All code is in the repository root. \texttt{python3 experiments.py m2}, \texttt{m3},
-\texttt{m4}, \texttt{m4ext}, \texttt{m5} and \texttt{m6} regenerate every result from fixed seeds, and each run writes a manifest with its
-configuration, seeds, code version and package versions. \texttt{python3 report/make\_figures.py} redraws
-Figs.~\ref{fig:traj} and~\ref{fig:receivers}.
+\textbf{Reproducibility:} All code is in the repository root, where running \texttt{python3 experiments.py} with
+\texttt{baseline\_calibration}, \texttt{invasion}, \texttt{deceit\_sweep}, \texttt{long\_horizons},
+\texttt{eavesdropping} and \texttt{receiver\_coevolution} regenerates every result from fixed
+seeds, with each run writing a manifest of its configuration, seeds, code version and package versions, and
+\texttt{python3 report/make\_figures.py} redraws Figs.~\ref{fig:traj} and~\ref{fig:receivers}.
 
 {\small
 \bibliographystyle{abbrvnat}
