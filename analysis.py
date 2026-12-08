@@ -178,7 +178,7 @@ def late_summary(df, keys, metrics, G, frac=0.2):
             mean, lo, hi, n = mean_ci(g[m])
             v = g[m].dropna()
             e = end.loc[esel, m].dropna()
-            ch = mean_ci(window_change(late[sel], keys, m)) if m in ("mean_d", "rho_display", "mean_a", "mean_b") else (NAN,) * 4
+            ch = mean_ci(window_change(late[sel], keys, m)) if m in ("mean_d", "rho_display", "mean_a", "mean_b", "mean_beta1") else (NAN,) * 4
             rows.append({**dict(zip(keys, k)), "metric": m, "late_mean": mean, "ci95_lo": lo, "ci95_hi": hi, "n_reps": n,
                          "p05_reps": v.quantile(0.05) if len(v) else NAN, "p95_reps": v.quantile(0.95) if len(v) else NAN,
                          "nan_frac": float(late.loc[sel, m].isna().mean()),
@@ -265,11 +265,13 @@ def plot_metric_heatmaps(table, specs, path, title):
     plt.close(fig)
 
 
-def dynamics_checks(p, inits, H_mid, H_end, tol):
+def dynamics_checks(p, inits, H_mid, H_end, tol, metrics=(("mean_d", "change_d"), ("rho_display", "change_rho"))):
     """Horizon, late-slope and initialization checks for one point. p: its rows for every init (run to H_end).
-    Every comparison is paired by replicate (same seed and replicate index across inits and horizons)."""
+    metrics: (metric, tolerance key in tol) pairs. Every comparison is paired by replicate (same seed and
+    replicate index across inits and horizons)."""
     rows = []
-    for metric, t in (("mean_d", tol["change_d"]), ("rho_display", tol["change_rho"])):
+    for metric, key in metrics:
+        t = tol[key]
         late = {i: replicate_means(window(p[p["init"] == i], H_end), [], [metric])[metric] for i in inits}
         for i in inits:
             mid = replicate_means(window(p[p["init"] == i], H_mid), [], [metric])[metric]
@@ -332,6 +334,197 @@ def plot_k_response(summary, specs, path, title):
         ax.axis("off")
     handles, labels = axes.flat[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=len(points), fontsize=8, frameon=False)
+    fig.suptitle(title, fontsize=10, color="#191919")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------- Phase 3: receiver color sensitivity
+def sensitivity_band(lo, hi, start, tol, lost):
+    """Late mean beta1 against its starting value: 'lost' (CI below `lost`), 'reduced' / 'increased' (CI beyond
+    start -/+ tol), 'near start' (CI inside start +/- tol), else 'unresolved'."""
+    if np.isnan(lo) or np.isnan(hi):
+        return "undefined"
+    return ("lost" if hi < lost else "reduced" if hi < start - tol else "increased" if lo > start + tol else
+            "near start" if start - tol <= lo and hi <= start + tol else "unresolved")
+
+
+def zigzag(x, amp):
+    """Alternating moves of at least `amp` in series x (a zigzag filter).
+    Returns (legs, peak indices): a monotone trend gives 1 leg, one excursion out and back 2, two full cycles 4."""
+    legs, direction, hi, lo, hi_t, lo_t, peaks = 0, 0, x[0], x[0], 0, 0, []
+    for t, v in enumerate(x):
+        if direction == 0:
+            if v > hi:
+                hi, hi_t = v, t
+            if v < lo:
+                lo, lo_t = v, t
+            if v - lo >= amp:
+                direction, legs, hi, hi_t = 1, 1, v, t
+            elif hi - v >= amp:
+                direction, legs, lo, lo_t = -1, 1, v, t
+        elif direction == 1:
+            if v > hi:
+                hi, hi_t = v, t
+            elif hi - v >= amp:
+                peaks.append(hi_t)
+                direction, legs, lo, lo_t = -1, legs + 1, v, t
+        else:
+            if v < lo:
+                lo, lo_t = v, t
+            elif v - lo >= amp:
+                direction, legs, hi, hi_t = 1, legs + 1, v, t
+    return legs, peaks
+
+
+def oscillation_screen(df, keys, metrics, amp, block=25):
+    """Per (keys, metric): share of replicates whose `block`-generation means show >= 2 full cycles of amplitude
+    >= amp (4 zigzag legs) and the spread of their peak-to-peak periods. A screen, not a test: read it with the
+    replicate trajectories and the same screen applied to the neutral reference."""
+    rows = []
+    for k, g in df.groupby(keys):
+        k = k if isinstance(k, tuple) else (k,)
+        for m in metrics:
+            legs, periods = [], []
+            for _, r in g.groupby("replicate"):
+                x = r.groupby(r["generation"] // block)[m].mean().to_numpy()
+                n, peaks = zigzag(x, amp)
+                legs.append(n)
+                if len(peaks) >= 2:
+                    periods.append(float(np.median(np.diff(peaks))) * block)
+            legs, periods = np.array(legs), np.array(periods)
+            med = float(np.median(periods)) if len(periods) else NAN
+            iqr = float(np.subtract(*np.percentile(periods, [75, 25]))) if len(periods) else NAN
+            rows.append({**dict(zip(keys, k)), "metric": m, "amp": amp, "block": block, "n_reps": len(legs),
+                         "mean_legs": float(legs.mean()), "frac_repeated": float(np.mean(legs >= 4)),
+                         "n_with_period": len(periods), "period_median": med, "period_iqr": iqr,
+                         "period_dispersion": iqr / med if len(periods) else NAN})
+    return pd.DataFrame(rows)
+
+
+def oscillating(screen, min_frac=0.5, max_dispersion=0.5):
+    """Recurrent-oscillation call for one point: every metric in `screen` repeats within most runs with a
+    consistent period across replicates."""
+    return bool(len(screen)) and bool(((screen["frac_repeated"] >= min_frac) &
+                                       (screen["period_dispersion"] <= max_dispersion)).all())
+
+
+def trust_outcome(sensitivity, rank, dynamics, oscillation, beta_moved):
+    """Plan Milestone 6 categories for one point, from per-init calls at the longest horizon.
+    sensitivity, rank: lists over inits; beta_moved: any beta1 horizon/late/init check beyond tolerance."""
+    if oscillation:
+        return "recurrent oscillation"
+    if all(x == "lost" for x in sensitivity) and not beta_moved:
+        return "loss of color sensitivity"
+    if (all(x == "retained" for x in rank) and all(x in ("near start", "increased") for x in sensitivity)
+            and dynamics != "transient"):
+        return "persistent informative signaling"
+    return "transient" if dynamics == "transient" else "unresolved"
+
+
+def _style(ax, title=None, xlabel=None):
+    if title:
+        ax.set_title(title, fontsize=9, color="#191919")
+    if xlabel:
+        ax.set_xlabel(xlabel, fontsize=8, color="#666666")
+    ax.tick_params(labelsize=7, colors="#666666")
+    ax.grid(axis="y", color="#e6e6e6", lw=0.6)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color("#9c9c9c")
+
+
+def plot_arm_trajectories(df, panels, specs, path, title):
+    """Mean across replicates (95% CI band) against generation. Rows = metrics, columns = panels.
+    df has 'panel' and 'arm' columns; arms are drawn in a fixed color order with a legend."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from scipy import stats
+
+    colors = {"evolving": "#257de0", "fixed": "#f47230"}
+    names = {"evolving": "receivers evolve (σ_β > 0)", "fixed": "receivers fixed at β1 = 1"}
+    fig, axes = plt.subplots(len(specs), len(panels), figsize=(2.9 * len(panels), 2.4 * len(specs)),
+                             squeeze=False, sharex=True, sharey="row", constrained_layout=True)
+    for col, panel in enumerate(panels):
+        for row, (metric, label) in enumerate(specs):
+            ax = axes[row, col]
+            for arm, color in colors.items():
+                g = df[(df["panel"] == panel) & (df["arm"] == arm)].groupby("generation")[metric]
+                if not len(g):
+                    continue
+                m, sd, n = g.mean(), g.std(), g.count()
+                hw = stats.t.ppf(0.975, np.maximum(n - 1, 1)) * sd / np.sqrt(n)
+                ax.fill_between(m.index, m - hw, m + hw, color=color, alpha=0.18, lw=0)
+                ax.plot(m.index, m, color=color, lw=2, label=names[arm])
+            _style(ax, panel if row == 0 else None, "generation" if row == len(specs) - 1 else None)
+            if col == 0:
+                ax.set_ylabel(label, fontsize=8, color="#666666")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=2, fontsize=8, frameon=False)
+    fig.suptitle(title, fontsize=10, color="#191919")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_replicate_trajectories(df, panels, specs, path, title, smooth=10):
+    """Every replicate's trajectory (centered `smooth`-generation moving average), one thin line each, so
+    within-run oscillation or single excursions are visible. Single series: no legend."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(len(specs), len(panels), figsize=(2.9 * len(panels), 2.4 * len(specs)),
+                             squeeze=False, sharex=True, sharey="row", constrained_layout=True)
+    for col, panel in enumerate(panels):
+        for row, (metric, label) in enumerate(specs):
+            ax = axes[row, col]
+            for _, r in df[df["panel"] == panel].groupby("replicate"):
+                y = r.set_index("generation")[metric].rolling(smooth, center=True, min_periods=1).mean()
+                ax.plot(y.index, y, color="#257de0", lw=0.7, alpha=0.35)
+            _style(ax, panel if row == 0 else None, "generation" if row == len(specs) - 1 else None)
+            if col == 0:
+                ax.set_ylabel(label, fontsize=8, color="#666666")
+    fig.suptitle(title, fontsize=10, color="#191919")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_final_distributions(final, panels, specs, path, title, bins=40):
+    """Histograms of individual traits in the final population, pooled over replicates: evolving receivers as
+    filled bars, fixed receivers as an outline, legend present. Rows = traits, columns = panels."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(len(specs), len(panels), figsize=(2.9 * len(panels), 2.2 * len(specs)),
+                             squeeze=False, constrained_layout=True)
+    for row, (trait, label) in enumerate(specs):
+        vals = final[trait].to_numpy()
+        lo, hi = np.nanpercentile(vals, [0.5, 99.5])
+        edges = np.linspace(lo, hi if hi > lo else lo + 1, bins + 1)
+        for col, panel in enumerate(panels):
+            ax = axes[row, col]
+            ev = final[(final["panel"] == panel) & (final["arm"] == "evolving")][trait].clip(edges[0], edges[-1])
+            fx = final[(final["panel"] == panel) & (final["arm"] == "fixed")][trait].clip(edges[0], edges[-1])
+            if not len(fx) and np.ptp(ev) == 0:  # trait does not vary (e.g. no deceit in honest-sender controls)
+                ax.text(0.5, 0.5, f"all {label} = {ev.iloc[0]:g}", ha="center", va="center", fontsize=8,
+                        color="#666666", transform=ax.transAxes)
+                ax.axis("off")
+                if row == 0:
+                    ax.set_title(panel, fontsize=9, color="#191919")
+                continue
+            ax.hist(ev, edges, color="#257de0", alpha=0.85, edgecolor="#ffffff", lw=0.3,
+                    label="receivers evolve (σ_β > 0)")
+            if len(fx) and np.ptp(fx) == 0:  # constant trait: a line, so its spike does not flatten the histogram
+                ax.axvline(fx.iloc[0], color="#f47230", lw=2, label="receivers fixed at β1 = 1")
+            elif len(fx):
+                ax.hist(fx, edges, histtype="step", color="#f47230", lw=1.5, label="receivers fixed at β1 = 1")
+            _style(ax, panel if row == 0 else None, label)
+            ax.set_yticks([])
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=2, fontsize=8, frameon=False)
     fig.suptitle(title, fontsize=10, color="#191919")
     fig.savefig(path, dpi=150)
     plt.close(fig)

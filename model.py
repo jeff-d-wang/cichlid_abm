@@ -38,7 +38,9 @@ class CichlidSimulation:
         self.b = np.full(cfg.N, cfg.b0) if b is None else np.array(b, dtype=float)
         if self.a.shape != (cfg.N,) or self.b.shape != (cfg.N,):
             raise ValueError("initial a and b must have length N")
-        self.beta1 = np.full(cfg.N, cfg.beta1)  # per agent so Phase 3 can make it heritable
+        # Phase 3 color-difference sensitivity: genotype theta (starts at beta1), phenotype beta1_i = max(0, theta_i).
+        # With sigma_beta = 0 every theta stays at cfg.beta1, which is Phases 1-2.
+        self.theta = np.full(cfg.N, cfg.beta1)
         self.generation = 0
         self._new_generation()
 
@@ -49,6 +51,7 @@ class CichlidSimulation:
         N = self.cfg.N
         self.s = self._rng("strength").lognormal(self.cfg.strength_mu, self.cfg.strength_sigma, N)
         self.d = deceit_phenotype(self.a, self.b, self.s)
+        self.beta1 = np.maximum(0.0, self.theta)
         self.c = np.zeros(N)
         self.F = np.full(N, self.cfg.F0)
         self.ranks = np.zeros((N, N))  # ranks[i, j]: i's perceived rank of j; ranks[i, i] = self-confidence
@@ -117,6 +120,8 @@ class CichlidSimulation:
         eps = rng.standard_normal((2, N)) * self.cfg.sigma_m  # genotype is never clipped
         self.a = self.a[parents] + eps[0]
         self.b = self.b[parents] + eps[1]
+        # Drawn after (a, b) and for every sigma_beta, so fixed- and evolving-receiver runs share all other draws.
+        self.theta = self.theta[parents] + rng.standard_normal(N) * self.cfg.sigma_beta
         return parents
 
     def play_generation(self):
@@ -129,7 +134,8 @@ class CichlidSimulation:
             self.resolve(i, j, U[t, 0] < p_i, U[t, 1] < p_j, W[t], B[t])
         self.F_raw, self.F_net, self.weights, self.fallback = self.selection()
         return generation_metrics(self.generation, self.a, self.b, self.s, self.c, self.d,
-                                  self.F_raw, self.F_net, self.weights, self.fallback, self.counts, self.cfg.R)
+                                  self.F_raw, self.F_net, self.weights, self.fallback, self.counts, self.cfg.R,
+                                  self.theta, self.beta1, self.cfg.kappa)
 
     def run_generation(self):
         m = self.play_generation()

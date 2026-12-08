@@ -257,6 +257,35 @@ class TestAnalysis(unittest.TestCase):
         self.assertEqual(dynamics_label(mk(["within", "unresolved"], ["late change G1000", "init a - b at G1000"])),
                          "unresolved")
 
+    def test_oscillation_and_sensitivity_calls(self):
+        from analysis import sensitivity_band, trust_outcome, zigzag
+        t = np.arange(40)
+        legs, peaks = zigzag(np.sin(2 * np.pi * t / 12), 0.5)
+        self.assertEqual((legs, list(np.diff(peaks))), (7, [12, 12]))  # ~3 cycles, period 12
+        self.assertEqual(zigzag(np.linspace(0, 3, 40), 0.5)[0], 1)  # a trend is one leg, not a cycle
+        self.assertEqual(zigzag(np.r_[np.linspace(1, 0, 20), np.linspace(0, 1, 20)], 0.5)[0], 2)  # one excursion
+        self.assertEqual([sensitivity_band(*ci, 1.0, 0.25, 0.25) for ci in ((0.0, 0.2), (0.3, 0.6), (1.3, 2), (0.8, 1.2), (0.5, 1.1))],
+                         ["lost", "reduced", "increased", "near start", "unresolved"])
+        self.assertEqual(trust_outcome(["lost"] * 3, ["degraded"] * 3, "transient", False, False), "loss of color sensitivity")
+        self.assertEqual(trust_outcome(["lost"] * 3, ["degraded"] * 3, "transient", False, True), "transient")
+        self.assertEqual(trust_outcome(["increased"] * 3, ["retained"] * 3, "unresolved", False, False),
+                         "persistent informative signaling")
+
+
+class TestReceiverEvolution(unittest.TestCase):
+    def test_theta_inherited_mutated_and_clipped(self):
+        fixed, evolving = make_sim(G=3, beta1=0.8), make_sim(G=3, beta1=0.8, sigma_beta=0.5)
+        fixed.run(), evolving.run()
+        np.testing.assert_array_equal(fixed.theta, 0.8)  # sigma_beta = 0: Phases 1-2 receivers
+        self.assertGreater(np.ptp(evolving.theta), 0)
+        np.testing.assert_array_equal(evolving.beta1, np.maximum(0.0, evolving.theta))
+        # theta draws follow (a, b) draws, so generation 0's deceit mutations are shared across arms
+        f, e = make_sim(beta1=0.8), make_sim(beta1=0.8, sigma_beta=0.5)
+        f.play_generation(), e.play_generation()
+        pf, pe = f.reproduce(f.weights), e.reproduce(e.weights)
+        np.testing.assert_array_equal(pf, pe)
+        np.testing.assert_array_equal((f.a, f.b), (e.a, e.b))
+
 
 if __name__ == "__main__":
     unittest.main()

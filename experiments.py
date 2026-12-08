@@ -1,6 +1,6 @@
 """Regimes, replicate runners, run records, and milestone drivers.
 
-Run a milestone:  python3 experiments.py m2 | m3 | m4 | m4ext | m5
+Run a milestone:  python3 experiments.py m2 | m3 | m4 | m4ext | m5 | m6
 """
 import csv
 import json
@@ -18,7 +18,8 @@ import scipy
 
 from analysis import (band, describe_runs, dynamics_checks, dynamics_label, invasion_summary, late_summary,
                       mean_ci, outcome_axes, plot_k_response, plot_metric_heatmaps, replicate_means, window, late_window, paired_effect, panel_classification,
-                      plot_invasion_heatmaps, to_frame)
+                      plot_invasion_heatmaps, to_frame, oscillating, oscillation_screen, plot_arm_trajectories,
+                      plot_final_distributions, plot_replicate_trajectories, sensitivity_band, trust_outcome)
 from config import SimConfig
 from model import STREAMS, CichlidSimulation
 
@@ -486,6 +487,146 @@ def milestone5(out_dir="results/milestone5", seed=20261210, processes=None):
     return out
 
 
+# ---------------------------------------------------------------- Milestone 6
+# Phase 3 keeps the documented receiver rule: beta1_i = max(0, theta_i) weights the whole color difference
+# (own true color - opponent display), so it is color-difference sensitivity, not opponent-specific trust.
+M6_SIGMA_BETA = 0.05  # same mutation scale as (a, b)
+# Points from Milestone 4 (all at G = 1000 there): costless deceit at the default and high fight cost; the
+# still-moving elevated point (1.5, 1); the handicap-style point (3, 4) that Milestone 4 said needs receiver tests.
+M6_POINTS = [(1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (3.0, 4.0)]
+M6_CONTROL_C = [1.5, 3.0]  # honest senders (sigma_m = 0, a = b = 0) with evolving receivers
+# Fixed from the 300-generation pilot (results/milestone6/README.md) before the main runs. Starting beta1 = 1.
+M6_TOL = {"change_beta": 0.25,  # change in late mean beta1 across horizons, inits or the late window that counts as movement
+          "sensitivity": 0.25,  # late mean beta1 CI beyond 1 -/+ this = reduced / increased
+          "lost": 0.25,         # late mean beta1 CI entirely below this = color sensitivity lost
+          "amp": 0.5}           # oscillation screen: minimum swing in 25-generation means of beta1 and d-bar
+M6_METRICS = M4_METRICS + ["mean_beta1", "std_beta1", "mean_theta", "std_theta", "beta1_q05", "beta1_q50",
+                           "beta1_q95", "frac_beta1_zero", "sel_theta", "sel_a", "sel_b", "mean_cost", "one_sided_rate"]
+M6_EFFECTS = ["mean_d", "mean_a", "mean_b", "rho_display", "rho_deceit", "resource_rate", "fight_rate",
+              "both_flee_rate", "wrong_flee_rate", "bluff_win_rate", "mean_F_net", "mean_cost", "frac_net_zero",
+              "n_parent"]
+M6_CHECKS = (("mean_d", "change_d"), ("rho_display", "change_rho"), ("mean_beta1", "change_beta"))
+
+
+def _trust_job(job):
+    """One replicate: its per-generation frame and the final population's individual traits."""
+    labels, cfg, seed, r = job
+    sim = CichlidSimulation(cfg, seed, r)
+    frame = pd.DataFrame(sim.run()).assign(replicate=r, **labels)
+    final = pd.DataFrame({"theta": sim.theta, "beta1": sim.beta1, "a": sim.a, "b": sim.b, "d": sim.d, "s": sim.s})
+    return frame, final.assign(replicate=r, **labels)
+
+
+def milestone6(out_dir="results/milestone6", seed=20261211, processes=None):
+    """Phase 3: heritable color-difference sensitivity beta1_i = max(0, theta_i) co-evolving with deceit."""
+    out = Path(out_dir)
+    keys = ["C_fight", "kappa", "init"]
+    write_manifest(out, "milestone6/receiver_coevolution", PILOT, seed, replicates=M4_M,
+                   horizons=[M4_G, M4_G_MID, M4_G_LONG], points=M6_POINTS, inits=M4_INITS, sigma_beta=M6_SIGMA_BETA,
+                   theta_start="cfg.beta1 = 1 for every agent", tolerances={**M4_TOL, **M6_TOL},
+                   receiver_rule="beta1_i * (own true color - opponent display): color-difference sensitivity",
+                   arms="evolving (sigma_beta > 0) vs fixed (sigma_beta = 0), paired: theta mutation draws follow "
+                        "(a, b) draws in the reproduction stream and are taken for every sigma_beta",
+                   controls="honest senders (sigma_m = 0, a = b = 0) with evolving receivers at C_fight in "
+                            f"{M6_CONTROL_C}; neutral reference beta1 = 0, kappa = 0 per C_fight")
+    items = [({"C_fight": C, "kappa": kp, "init": i, "arm": arm},
+              replace(PILOT, C_fight=C, kappa=kp, a0=a, b0=b, G=M4_G_LONG, sigma_beta=sb))
+             for C, kp in M6_POINTS for i, (a, b) in M4_INITS.items()
+             for arm, sb in (("evolving", M6_SIGMA_BETA), ("fixed", 0.0))]
+    items += [({"C_fight": C, "kappa": 0.0, "init": "honest", "arm": "honest_senders"},
+               replace(regime2(C_fight=C, G=M4_G_LONG), sigma_beta=M6_SIGMA_BETA)) for C in M6_CONTROL_C]
+    jobs = [(labels, cfg, seed, r) for labels, cfg in items for r in range(M4_M)]
+    with ProcessPoolExecutor(processes) as ex:
+        done = list(ex.map(_trust_job, jobs, chunksize=4))
+    runs = pd.concat([f for f, _ in done], ignore_index=True)
+    final = pd.concat([x for _, x in done], ignore_index=True)
+    Cs = sorted({C for C, _ in M6_POINTS})
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "init": "honest"}, neutral_drift(C_fight=C, G=M4_G_LONG))
+                          for C in Cs], seed, M4_M, processes)
+    for name, df in (("runs", runs), ("final_population", final), ("neutral", neutral)):
+        df.to_parquet(out / f"{name}_timeseries.parquet" if name != "final_population" else out / f"{name}.parquet",
+                      index=False)
+
+    ev, fx, ctl = (runs[runs["arm"] == a].drop(columns="arm") for a in ("evolving", "fixed", "honest_senders"))
+    summaries, effects, axes, checks = [], [], [], []
+    for H in (M4_G, M4_G_MID, M4_G_LONG):
+        for arm, df in (("evolving", ev), ("fixed", fx), ("honest_senders", ctl)):
+            summaries.append(late_summary(df, keys, M6_METRICS, H).assign(arm=arm, horizon=H))
+        diff = replicate_means(window(ev, H), keys, M6_EFFECTS) - replicate_means(window(fx, H), keys, M6_EFFECTS)
+        base = replicate_means(window(fx, H), keys, M6_EFFECTS)
+        for (C, kp, i), g in diff.groupby(level=keys):  # paired by (point, init, replicate)
+            for m in M6_EFFECTS:
+                e, lo, hi, n = mean_ci(g[m].dropna())
+                effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, "metric": m,
+                                "fixed": base.loc[(C, kp, i), m].mean(), "effect": e, "ci95_lo": lo, "ci95_hi": hi,
+                                "n_reps": n, "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0),
+                                                                                                "no detected change")})
+        for C in Cs:
+            honest_rho = window(ctl[ctl["C_fight"] == C], H).groupby("replicate")["rho_display"].mean().mean()
+            a = _axes_table(ev[ev["C_fight"] == C], neutral, honest_rho, keys, H)
+            reps = replicate_means(window(ev[ev["C_fight"] == C], H), keys, ["mean_beta1", "frac_beta1_zero", "sel_theta"])
+            extra = []
+            for r in a.itertuples():
+                g = reps.loc[(r.C_fight, r.kappa, r.init)]
+                bm, blo, bhi, _ = mean_ci(g["mean_beta1"])
+                sm, slo, shi, _ = mean_ci(g["sel_theta"])
+                extra.append({"sensitivity": sensitivity_band(blo, bhi, PILOT.beta1, M6_TOL["sensitivity"], M6_TOL["lost"]),
+                              "mean_beta1": bm, "mean_beta1_lo": blo, "mean_beta1_hi": bhi,
+                              "frac_beta1_zero": g["frac_beta1_zero"].mean(),
+                              "selection_on_theta": {"above": "upward", "below": "downward"}.get(band(slo, shi, 0.0), "none detected"),
+                              "sel_theta": sm, "sel_theta_lo": slo, "sel_theta_hi": shi})
+            axes.append(pd.concat([a, pd.DataFrame(extra)], axis=1).assign(horizon=H))
+    screen = oscillation_screen(ev, keys, ["mean_beta1", "mean_d"], M6_TOL["amp"])
+    screen = pd.concat([screen.assign(arm="evolving"),
+                        oscillation_screen(fx, keys, ["mean_d"], M6_TOL["amp"]).assign(arm="fixed"),
+                        oscillation_screen(ctl, keys, ["mean_beta1"], M6_TOL["amp"]).assign(arm="honest_senders"),
+                        oscillation_screen(neutral, keys, ["mean_d"], M6_TOL["amp"]).assign(arm="neutral")])
+    axes = pd.concat(axes)
+    tol = {**M4_TOL, **M6_TOL}
+    outcomes = []
+    for C, kp in M6_POINTS:
+        p = ev[(ev["C_fight"] == C) & (ev["kappa"] == kp)]
+        c = dynamics_checks(p, list(M4_INITS), M4_G_MID, M4_G_LONG, tol, M6_CHECKS).assign(C_fight=C, kappa=kp)
+        label = dynamics_label(c)
+        checks.append(c.assign(dynamics=label))
+        last = axes[(axes["horizon"] == M4_G_LONG) & (axes["C_fight"] == C) & (axes["kappa"] == kp)]
+        osc = oscillating(screen[(screen["arm"] == "evolving") & (screen["C_fight"] == C) & (screen["kappa"] == kp)])
+        moved = bool(((c["metric"] == "mean_beta1") & c["band"].isin(["above", "below"])).any())
+        outcomes.append({"C_fight": C, "kappa": kp, "dynamics": label, "oscillation": osc, "beta1_moved": moved,
+                         "sensitivity": "; ".join(f"{r.init}: {r.sensitivity}" for r in last.itertuples()),
+                         "rank_order": "; ".join(f"{r.init}: {r.rank_order}" for r in last.itertuples()),
+                         "outcome": trust_outcome(list(last["sensitivity"]), list(last["rank_order"]), label, osc, moved)})
+    pd.concat(summaries).to_csv(out / "summary.csv", index=False)
+    pd.DataFrame(effects).to_csv(out / "arm_effects.csv", index=False)
+    axes.to_csv(out / "axes.csv", index=False)
+    pd.concat(checks).to_csv(out / "dynamics_checks.csv", index=False)
+    screen.to_csv(out / "oscillation_screen.csv", index=False)
+    pd.DataFrame(outcomes).to_csv(out / "outcomes.csv", index=False)
+
+    name = lambda C, kp: f"C={C:g}, κ={kp:g}"
+    honest = runs[runs["init"] == "honest"].copy()
+    honest["panel"] = [name(C, kp) if a != "honest_senders" else f"honest senders, C={C:g}"
+                       for C, kp, a in zip(honest["C_fight"], honest["kappa"], honest["arm"])]
+    honest["arm"] = honest["arm"].replace("honest_senders", "evolving")
+    panels = [name(C, kp) for C, kp in M6_POINTS] + [f"honest senders, C={C:g}" for C in M6_CONTROL_C]
+    sub = f"N = {PILOT.N}, M = {M4_M}, honest start (a0 = b0 = 0, θ0 = 1), σ_β = {M6_SIGMA_BETA}"
+    plot_arm_trajectories(honest, panels, [("mean_beta1", "mean β1"), ("mean_d", "mean deceit d̄"),
+                                           ("rho_display", "ρ_display"), ("resource_rate", "resource rate")],
+                          out / "trajectories.png", f"Receiver co-evolution: replicate means, 95% CI band; {sub}")
+    plot_replicate_trajectories(honest[honest["arm"] == "evolving"], panels,
+                                [("mean_beta1", "mean β1"), ("mean_d", "mean deceit d̄")], out / "replicate_trajectories.png",
+                                f"Each line one replicate (10-generation moving average), evolving receivers; {sub}")
+    fin = final[final["init"] == "honest"].copy()
+    fin["panel"] = [name(C, kp) if a != "honest_senders" else f"honest senders, C={C:g}"
+                    for C, kp, a in zip(fin["C_fight"], fin["kappa"], fin["arm"])]
+    fin["arm"] = fin["arm"].replace("honest_senders", "evolving")
+    plot_final_distributions(fin, panels, [("beta1", "β1 = max(0, θ)"), ("a", "deceit intercept a"),
+                                           ("b", "deceit slope b"), ("d", "deceit d")], out / "distributions.png",
+                             f"Individuals in the final population (G = {M4_G_LONG}), pooled over replicates; {sub}")
+    return out
+
+
 if __name__ == "__main__":
-    runs = {"m2": milestone2, "m3": milestone3, "m4": milestone4, "m4ext": milestone4_extended, "m5": milestone5}
+    runs = {"m2": milestone2, "m3": milestone3, "m4": milestone4, "m4ext": milestone4_extended, "m5": milestone5,
+            "m6": milestone6}
     print("wrote", runs[sys.argv[1] if len(sys.argv) > 1 else "m2"]())
