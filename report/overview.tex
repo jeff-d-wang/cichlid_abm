@@ -1,0 +1,17 @@
+% One generation of the model (TikZ)
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize, node distance=3mm,
+  box/.style={draw=black!45, rounded corners=2pt, align=center, inner sep=3pt, fill=#1},
+  box/.default=white,
+  arr/.style={-{Latex[length=1.6mm]}, draw=black!55, line width=0.5pt}]
+  \node[box=black!4] (start) {\textbf{New generation}\\ draw hidden strength $s$\\ express deceit\\ $d=\max(0,\,a+b\ln s)$\\ earned color $c=0$};
+  \node[box=blue!6, right=7mm of start] (dec) {\textbf{Encounter} ($\times T$)\\ each fish compares its own\\ color $c_i$ with the rival's\\ display $c_j+d_j$, plus its\\ memory of the rival's rank\\[1pt] \textit{fight or flee?}};
+  \node[box, right=9mm of dec] (one) {\textbf{One flees}: the other takes $R$};
+  \node[box, above=2mm of one] (both) {\textbf{Both fight}: stronger fish usually wins $R$;\\ both pay $C_{\text{fight}}$; colors change by $\pm\Delta c$};
+  \node[box, below=2mm of one] (none) {\textbf{Both flee}: nobody gains anything};
+  \node[box=green!5, right=9mm of one] (end) {\textbf{End of generation}\\ pay deceit cost $\kappa d/s$\\ parents chosen in\\ proportion to net fitness\\ offspring inherit $(a,b)$\\ with small mutations};
+  \draw[arr] (start) -- (dec);
+  \draw[arr] (dec.east) -- (both.west); \draw[arr] (dec.east) -- (one.west); \draw[arr] (dec.east) -- (none.west);
+  \draw[arr] (both.east) -- (end.west); \draw[arr] (one.east) -- (end.west); \draw[arr] (none.east) -- (end.west);
+  \draw[arr] (end.south) -- ++(0,-12mm) -| (start.south);
+\end{tikzpicture}
