@@ -1,0 +1,84 @@
+\begin{thebibliography}{13}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Desjardins et~al.(2012)Desjardins, Hofmann, and Fernald]{desjardins2012}
+J.~K. Desjardins, H.~A. Hofmann, and R.~D. Fernald.
+\newblock Social context influences aggressive and courtship behavior in a cichlid fish.
+\newblock \emph{PLoS ONE}, 7\penalty0 (7):\penalty0 e32781, 2012.
+\newblock \doi{10.1371/journal.pone.0032781}.
+
+\bibitem[Elo(1978)]{elo1978}
+A.~E. Elo.
+\newblock \emph{The Rating of Chessplayers, Past and Present}.
+\newblock Arco, New York, 1978.
+
+\bibitem[Fernald(2012)]{fernald2012}
+R.~D. Fernald.
+\newblock Social control of the brain.
+\newblock \emph{Annual Review of Neuroscience}, 35:\penalty0 133--151, 2012.
+\newblock \doi{10.1146/annurev-neuro-062111-150520}.
+
+\bibitem[Grafen(1990)]{grafen1990}
+A.~Grafen.
+\newblock Biological signals as handicaps.
+\newblock \emph{Journal of Theoretical Biology}, 144\penalty0 (4):\penalty0 517--546, 1990.
+\newblock \doi{10.1016/S0022-5193(05)80088-8}.
+
+\bibitem[Grosenick et~al.(2007)Grosenick, Clement, and Fernald]{grosenick2007}
+L.~Grosenick, T.~S. Clement, and R.~D. Fernald.
+\newblock Fish can infer social rank by observation alone.
+\newblock \emph{Nature}, 445:\penalty0 429--432, 2007.
+\newblock \doi{10.1038/nature05511}.
+
+\bibitem[La~Loggia et~al.(2022)La~Loggia, R{\"u}fenacht, and Taborsky]{laloggia2022}
+O.~La~Loggia, A.~R{\"u}fenacht, and B.~Taborsky.
+\newblock Fish can infer relations between colour cues in a non-social learning task.
+\newblock \emph{Biology Letters}, 18\penalty0 (11):\penalty0 20220321, 2022.
+\newblock \doi{10.1098/rsbl.2022.0321}.
+
+\bibitem[Lachmann et~al.(2001)Lachmann, Sz{\'a}mad{\'o}, and Bergstrom]{lachmann2001}
+M.~Lachmann, S.~Sz{\'a}mad{\'o}, and C.~T. Bergstrom.
+\newblock Cost and conflict in animal signals and human language.
+\newblock \emph{Proceedings of the National Academy of Sciences}, 98\penalty0 (23):\penalty0 13189--13194, 2001.
+\newblock \doi{10.1073/pnas.231216498}.
+
+\bibitem[Maynard~Smith and Price(1973)]{maynardsmith1973}
+J.~Maynard~Smith and G.~R. Price.
+\newblock The logic of animal conflict.
+\newblock \emph{Nature}, 246:\penalty0 15--18, 1973.
+\newblock \doi{10.1038/246015a0}.
+
+\bibitem[Rohwer(1975)]{rohwer1975}
+S.~Rohwer.
+\newblock The social significance of avian winter plumage variability.
+\newblock \emph{Evolution}, 29\penalty0 (4):\penalty0 593--610, 1975.
+
+\bibitem[Sasaki et~al.(2016)Sasaki, Penick, Shaffer, Haight, Pratt, and Liebig]{sasaki2016}
+T.~Sasaki, C.~A. Penick, Z.~Shaffer, K.~L. Haight, S.~C. Pratt, and J.~Liebig.
+\newblock A simple behavioral model predicts the emergence of complex animal hierarchies.
+\newblock \emph{The American Naturalist}, 187\penalty0 (6):\penalty0 765--775, 2016.
+\newblock \doi{10.1086/686259}.
+
+\bibitem[Sz{\'a}mad{\'o}(2011)]{szamado2011}
+S.~Sz{\'a}mad{\'o}.
+\newblock The cost of honesty and the fallacy of the handicap principle.
+\newblock \emph{Animal Behaviour}, 81\penalty0 (1):\penalty0 3--10, 2011.
+\newblock \doi{10.1016/j.anbehav.2010.08.022}.
+
+\bibitem[van Haeringen and Hemelrijk(2020)]{vanhaeringen2020}
+E.~S. van Haeringen and C.~K. Hemelrijk.
+\newblock Hierarchical development of dominance through the winner-loser effect and socio-spatial structure.
+\newblock \emph{bioRxiv preprint}, 2020.
+\newblock \doi{10.1101/2020.12.01.406017}.
+
+\bibitem[Zahavi(1975)]{zahavi1975}
+A.~Zahavi.
+\newblock Mate selection: a selection for a handicap.
+\newblock \emph{Journal of Theoretical Biology}, 53\penalty0 (1):\penalty0 205--214, 1975.
+\newblock \doi{10.1016/0022-5193(75)90111-3}.
+
+\end{thebibliography}
