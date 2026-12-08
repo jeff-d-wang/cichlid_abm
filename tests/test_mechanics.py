@@ -224,6 +224,24 @@ class TestAnalysis(unittest.TestCase):
         eff = paired_effect(a, b, "x")  # per-replicate differences 1 and 3
         self.assertEqual((eff["effect"], eff["n_reps"]), (2.0, 2))
 
+    def test_invasion_classes(self):
+        import pandas as pd
+        from analysis import invasion_summary, panel_classification
+        reps = np.arange(4)
+        rows = []
+        for mutant, s, expressed in (("control", [0.1, -0.1, 0.2, 0.0], 0.0), ("up", [0.6, 0.5, 0.7, 0.4], 1.0),
+                                     ("hidden", [0.1, -0.1, 0.2, 0.0], 0.0), ("noisy", [0.5, -0.5, 0.6, -0.4], 1.0)):
+            rows += [{"C_fight": 1.0, "kappa": 0.0, "mutant": mutant, "replicate": r, "s_mut": v, "fallback": 0,
+                      "d_mut": expressed, "expressed_mut": expressed, "cost_mut": 0.0, "frac_net_zero": 0.0}
+                     for r, v in zip(reps, s)]
+        summ = invasion_summary(pd.DataFrame(rows), ["C_fight", "kappa"], n_panel=2).set_index("mutant")
+        self.assertEqual(summ.loc["control", "class"], "neutral control")
+        self.assertEqual(summ.loc["hidden", "class"], "never expressed")
+        self.assertEqual(summ.loc["up", "class"], "invasion-supported")  # matched diffs 0.5, 0.6, 0.5, 0.4
+        self.assertEqual(summ.loc["noisy", "class"], "unresolved")
+        panel = panel_classification(summ.reset_index(), ["C_fight", "kappa"]).iloc[0]
+        self.assertEqual((panel["panel_class"], panel["invaders"]), ("invasion-supported", "up"))
+
 
 if __name__ == "__main__":
     unittest.main()

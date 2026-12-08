@@ -119,17 +119,21 @@ class CichlidSimulation:
         self.b = self.b[parents] + eps[1]
         return parents
 
-    def run_generation(self):
+    def play_generation(self):
+        """Encounters and end-of-generation accounting, no reproduction. Leaves F_net etc. on self."""
         I, J, U, W, B = self.draw_round_inputs()
         for t in range(self.cfg.T):
             i, j = I[t], J[t]
             p_i, p_j = self.fight_probability(i, j), self.fight_probability(j, i)  # simultaneous
             self.counts["saturated"] += int(not 0.01 <= p_i <= 0.99) + int(not 0.01 <= p_j <= 0.99)
             self.resolve(i, j, U[t, 0] < p_i, U[t, 1] < p_j, W[t], B[t])
-        F_raw, F_net, weights, fallback = self.selection()
-        m = generation_metrics(self.generation, self.a, self.b, self.s, self.c, self.d,
-                               F_raw, F_net, weights, fallback, self.counts, self.cfg.R)
-        self.reproduce(weights)
+        self.F_raw, self.F_net, self.weights, self.fallback = self.selection()
+        return generation_metrics(self.generation, self.a, self.b, self.s, self.c, self.d,
+                                  self.F_raw, self.F_net, self.weights, self.fallback, self.counts, self.cfg.R)
+
+    def run_generation(self):
+        m = self.play_generation()
+        self.reproduce(self.weights)
         self.generation += 1
         self._new_generation()
         return m
