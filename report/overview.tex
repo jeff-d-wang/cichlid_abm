@@ -9,7 +9,7 @@
   \node[box, right=9mm of dec] (one) {\textbf{One flees}: the other takes $R$};
   \node[box, above=2mm of one] (both) {\textbf{Both fight}: stronger fish usually wins $R$;\\ both pay $C_{\text{fight}}$; colors change by $\pm\Delta c$};
   \node[box, below=2mm of one] (none) {\textbf{Both flee}: nobody gains anything};
-  \node[box=green!5, right=9mm of one] (end) {\textbf{End of generation}\\ pay deceit cost $\kappa d/s$\\ parents chosen in\\ proportion to net fitness\\ offspring inherit $(a,b)$\\ with small mutations};
+  \node[box=green!5, right=9mm of one] (end) {\textbf{End of generation}\\ pay deceit cost $\kappa d/s$\\ parents chosen in\\ proportion to net fitness\\ offspring inherit $(a,b)$\\ (and $\theta$, when receivers\\ evolve) with small mutations};
   \draw[arr] (start) -- (dec);
   \draw[arr] (dec.east) -- (both.west); \draw[arr] (dec.east) -- (one.west); \draw[arr] (dec.east) -- (none.west);
   \draw[arr] (both.east) -- (end.west); \draw[arr] (one.east) -- (end.west); \draw[arr] (none.east) -- (end.west);
