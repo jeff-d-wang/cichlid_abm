@@ -111,12 +111,12 @@ python3 experiments.py eavesdropping          # bystander ablation, about 35 min
 python3 experiments.py receiver_coevolution   # evolving receivers, about 12 min
 python3 experiments.py reserve_dependence     # reserve-dependent decisions, about 22 min
 python3 experiments.py within_generation_death  # death vs fitness floor at high fight cost, about 15 min
-python3 report/make_figures.py                # report figures (needs long_horizons and receiver_coevolution)
+python3 report/make_figures.py                # report figures, plus copies of the result heatmaps (needs every experiment above)
 ```
 
 With no argument, `experiments.py` runs `baseline_calibration`. Each run writes a `manifest.json` with the full config, seeds, random-stream mapping, git commit, and package versions. Identical seeds and configs give bitwise-identical output. Replicate-level CSV and Parquet files are git-ignored, so regenerate them with the commands above.
 
-Build the report (reads figures from `results/` and `report/figures/`):
+Build the report (reads figures from `report/figures/`):
 
 ```bash
 cd report && latexmk -pdf report.tex
@@ -145,7 +145,7 @@ cichlid_abm/
 │   └── within_generation_death/  # Death vs fitness floor at high fight cost (robustness check)
 ├── report/
 │   ├── report.tex         # Project report (report.pdf is the built copy)
-│   ├── make_figures.py    # Draws figures/trajectories.pdf and figures/receivers.pdf
+│   ├── make_figures.py    # Draws the report figures and copies the result heatmaps into figures/
 │   ├── figures/           # Report figures
 │   └── tables/            # LaTeX tables included by report.tex
 └── archive/          # Earlier notebooks, kept for reference and never imported

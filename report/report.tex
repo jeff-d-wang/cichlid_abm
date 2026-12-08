@@ -47,7 +47,7 @@
 
 \begin{center}
 {\large\bfseries Bluffing Fish: What Keeps a Color Signal Honest?}\\[6pt]
-Luke Smallwood, Vivek Chelur, Ryan Joyce, William Montague, Jeffrey Wang
+Jeffrey Wang, Luke Smallwood, Vivek Chelur, Ryan Joyce, William Montague
 \end{center}
 
 \vspace{-4pt}
@@ -227,7 +227,7 @@ at least half the runs showed two or more full swings of at least 0.5 with a con
 \subsection{Honest color reduces fighting and raises fitness}
 With everyone honest, reading color lowered the fight rate, lowered how often the weaker fish won because the
 stronger one backed down, and raised mean net fitness (Table~\ref{tab:baseline}). The benefit kept its direction under
-every sensitivity variant listed in the Methods and grew with $\gamma$, $T$ and fight cost. Reading color did not
+every sensitivity variant listed in the Methods and grew with $\gamma$, $T$ and fight cost (Fig.~\ref{fig:baseline}). Reading color did not
 make earned color more honest, though, as $\rho_{\text{true}}$ was slightly lower. At $C_{\text{fight}} = 3$, about a
 quarter of honest signalers ended a generation at zero fitness, and reproduction was concentrated in fewer parents
 (29 of 50 on average).
@@ -239,6 +239,15 @@ of 100 generations). Wrong flee: one fish backs down and the weaker fish takes t
 \label{tab:baseline}
 \input{tables/tab_baseline.tex}
 \end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/baseline_effects.pdf}
+\caption{Honest signaling minus no signaling under each sensitivity variant (10 replicates of 100 generations; bars
+are 95\% confidence intervals and are mostly hidden by the markers). Fish decide without reference to fight cost, so
+encounter outcomes are the same at every cost and are shown once.}
+\label{fig:baseline}
+\end{figure}
 
 \subsection{Free bluffing invades, and costly fights make it worse}
 With $\kappa = 0$, every bluffer in the panel invaded an honest population at every fight cost
@@ -259,7 +268,7 @@ of strategies tested.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=0.92\textwidth]{../results/invasion/invasion_heatmaps.png}
+\includegraphics[width=0.92\textwidth]{figures/invasion_heatmaps.png}
 \caption{Invasion of an honest population by rare mutants. Rows: flat bluffers, weak-fish bluffers and strength-scaled
 (conditional) signalers; columns: increasing deceit amount $\delta$. Color: selection coefficient relative to an
 identical control (red, mutant gains). $+$ invading, $-$ resisted, blank unresolved.}
@@ -311,7 +320,7 @@ inflated stayed 0.9 above one that started honest.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\textwidth]{../results/deceit_sweep/sweep_heatmaps.png}
+\includegraphics[width=\textwidth]{figures/sweep_heatmaps.png}
 \caption{Outcomes of deceit evolution over fight cost and deceit cost (30 replicates, final 20 of 100 generations).
 Numbers in cells are 95\% CI half-widths. The last panel shows the fraction of fish ending a generation at zero
 fitness.}
@@ -331,10 +340,19 @@ free deceit ($\kappa = 0$), single runs range from about $-0.9$ to $+0.9$ in bot
 With everyone honest, ten bystanders per encounter (a fifth of the population) slightly lowered the fight rate (by
 0.004) and the wrong-flee rate (by 0.006) and raised mean net fitness by 0.20, about 2\%, all with tight intervals,
 although they did not make earned color more honest. When deceit could evolve, bystanders made no detectable
-difference: of 36 paired comparisons per measure at generation 1000 (four points, three values of $k$, three starts),
+difference (Fig.~\ref{fig:extensions}): of 36 paired comparisons per measure at generation 1000 (four points, three values of $k$, three starts),
 mean deceit shifted in one and $\rho_{\text{display}}$ in one, about what chance alone gives at 95\% coverage, and the
 strength-scaled signal at $(3, 4)$ was the same for every $k$. Where intervals were wide, however, shifts of up to
 about 0.1 in $\bar d$ cannot be excluded.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/extensions.pdf}
+\caption{Effects of eavesdropping, reserve dependence and death, each against the same runs without the extension
+($k = 0$, $\beta_3 = 0$ or no death) at generation 1000 (final 20\% of generations, 30 replicates). Rows give
+$(C_{\text{fight}}, \kappa)$ and the setting; markers give the starting genotype; bars are 95\% confidence intervals.}
+\label{fig:extensions}
+\end{figure}
 
 \subsection{Evolving receivers stop reading color under free bluffing}
 Without deceit, selection steadily increased color sensitivity, with $\bar\beta_1$ rising from 1 to 4.4
@@ -366,7 +384,7 @@ individual runs showed a single excursion or steady drift.
 
 \subsection{Reserve-dependent fleeing protects weak fish but does not curb deceit}
 With everyone honest, making fish back down when depleted slightly lowered the wrong-flee rate (by 0.020 at
-$\beta_3 = 4$). Under evolution, the main gain was
+$\beta_3 = 4$). Under evolution (Fig.~\ref{fig:extensions}), the main gain was
 at the strength-scaled point $(3, 4)$, where the share of fish ending a generation at zero fitness fell from 6.7\% to
 0.5\% and mean fitness from an honest start rose by 0.8, while deceit, its slope and the rank order of displays stayed
 as they were. Elsewhere it did nothing to curb deceit. At $(1.5, 1)$ mean deceit rose with $\beta_3$, by 0.60 to 0.75 at
@@ -377,9 +395,9 @@ At $C_{\text{fight}} = 3$ a fight costs more than the resource even for the winn
 removed a sixth of all encounters. It still changed none of our calls. Of 180 mutant cells in the invasion panel, one
 changed class, from unresolved to resisted, matching the original call made with fewer replicates. The 48 effects that
 did shift all made bluffing slightly less profitable, by 3--4\% for flat bluffers when $\kappa \le 2$, and the bluffer's
-advantage still grew with fight cost. In the long runs mean deceit was unchanged at all three points from every start, the
-strength-scaled signal at $(3, 4)$ kept $\rho_{\text{display}} = 0.91$, and the only consistent change was a drop of
-0.03 in $\rho_{\text{display}}$ at $(3, 16)$. At $C_{\text{fight}} = 1.5$ fewer than 1 fish in 500 ever reached zero
+advantage still grew with fight cost. In the long runs (Fig.~\ref{fig:extensions}) mean deceit was unchanged at all three points from every start, the
+strength-scaled signal at $(3, 4)$ kept $\rho_{\text{display}} = 0.91$, and the only consistent changes were at $(3, 16)$,
+where $\rho_{\text{display}}$ fell by 0.03 and the share of fish ending at zero fitness rose from 0.23 to 0.25. At $C_{\text{fight}} = 1.5$ fewer than 1 fish in 500 ever reached zero
 fitness.
 
 \begin{figure}[!tbp]
@@ -480,7 +498,7 @@ separate caution in drained fish from boldness in successful ones.
 \texttt{eavesdropping}, \texttt{receiver\_coevolution}, \texttt{reserve\_dependence} and
 \texttt{within\_generation\_death} regenerates every result from fixed
 seeds, with each run writing a manifest of its configuration, seeds, code version and package versions, and
-\texttt{python3 report/make\_figures.py} redraws Figs.~\ref{fig:traj} and~\ref{fig:receivers}.
+\texttt{python3 report/make\_figures.py} redraws or copies every figure the report uses into \texttt{report/figures}.
 \end{sloppypar}
 
 {\small
