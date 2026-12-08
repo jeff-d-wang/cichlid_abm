@@ -25,6 +25,7 @@ class SimConfig:
     k_bystanders: int = 0     # Phase 2 eavesdroppers per resolved encounter
     a0: float = 0.0           # initial deceit intercept, every agent
     b0: float = 0.0           # initial deceit slope, every agent
+    color_after_flee: bool = False  # sensitivity variant only (§2.3): also step color after one-sided flees
 
     def __post_init__(self):
         checks = {

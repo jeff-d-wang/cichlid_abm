@@ -98,6 +98,9 @@ class TestResolution(unittest.TestCase):
         sim = make_sim()
         sim.resolve(0, 1, True, False, 0.0)  # one-sided: no color change
         self.assertTrue(np.all(sim.c == 0))
+        sim = make_sim(delta_c=dc, color_after_flee=True)
+        sim.resolve(0, 1, False, True, 0.0)  # sensitivity variant: fighter 1 gains color
+        self.assertEqual((sim.c[0], sim.c[1]), (-dc, dc))
 
     def test_elo_updates_only_observer_rows(self):
         for fi, fj, K in ((True, True, 0.5), (True, False, 0.1), (False, True, 0.1)):
@@ -207,6 +210,19 @@ class TestMetrics(unittest.TestCase):
             self.assertEqual(m["n_resources"], m["n_fights"] + m["n_one_sided"])
             self.assertAlmostEqual(m["var_display"], m["var_c"] + m["var_d"] + 2 * m["cov_cd"])
             self.assertLessEqual(m["n_bluff_wins"], m["n_wrong_flee"])
+
+
+class TestAnalysis(unittest.TestCase):
+    def test_mean_ci_and_paired_effect(self):
+        import pandas as pd
+        from analysis import mean_ci, paired_effect
+        m, lo, hi, n = mean_ci([1.0, 2.0, 3.0, float("nan")])
+        self.assertEqual((m, n), (2.0, 3))
+        self.assertAlmostEqual(hi - m, 4.302653 / math.sqrt(3), places=5)  # t(0.975, 2) * sd / sqrt(n)
+        a = pd.DataFrame({"replicate": [0, 0, 1, 1], "x": [1.0, 3.0, 5.0, 5.0]})
+        b = pd.DataFrame({"replicate": [0, 0, 1, 1], "x": [2.0, 4.0, 8.0, 8.0]})
+        eff = paired_effect(a, b, "x")  # per-replicate differences 1 and 3
+        self.assertEqual((eff["effect"], eff["n_reps"]), (2.0, 2))
 
 
 if __name__ == "__main__":

@@ -88,6 +88,9 @@ class CichlidSimulation:
         elif fight_i or fight_j:
             w, l = (i, j) if fight_i else (j, i)
             self.F[w] += cfg.R
+            if cfg.color_after_flee:
+                self.c[w] += cfg.delta_c
+                self.c[l] -= cfg.delta_c
             K = cfg.K_flee
             n["one_sided"] += 1
             if self.s[w] < self.s[l]:
