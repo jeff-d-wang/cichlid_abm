@@ -1,0 +1,5 @@
+C_fight,kappa,dynamics,oscillation,beta1_moved,sensitivity,rank_order,outcome
+1.5,0.0,transient,False,False,flat_inflated: lost; honest: lost; positive_slope: lost,flat_inflated: unresolved; honest: unresolved; positive_slope: unresolved,loss of color sensitivity
+3.0,0.0,transient,False,False,flat_inflated: reduced; honest: reduced; positive_slope: reduced,flat_inflated: degraded; honest: degraded; positive_slope: degraded,transient
+1.5,1.0,transient,False,False,flat_inflated: reduced; honest: reduced; positive_slope: reduced,flat_inflated: retained; honest: retained; positive_slope: retained,transient
+3.0,4.0,unresolved,False,False,flat_inflated: increased; honest: increased; positive_slope: increased,flat_inflated: retained; honest: retained; positive_slope: retained,persistent informative signaling

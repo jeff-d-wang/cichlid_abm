@@ -1,0 +1,98 @@
+{
+  "experiment_id": "milestone6/receiver_coevolution",
+  "config": {
+    "N": 50,
+    "G": 100,
+    "T": 500,
+    "strength_mu": 0.0,
+    "strength_sigma": 0.5,
+    "gamma": 3.0,
+    "F0": 10.0,
+    "R": 1.0,
+    "C_fight": 1.5,
+    "kappa": 0.0,
+    "beta0": 0.0,
+    "beta1": 1.0,
+    "beta2": 1.0,
+    "delta_c": 0.2,
+    "K_fight": 0.5,
+    "K_flee": 0.1,
+    "sigma_m": 0.05,
+    "sigma_beta": 0.0,
+    "k_bystanders": 0,
+    "a0": 0.0,
+    "b0": 0.0,
+    "color_after_flee": false
+  },
+  "seed": 20261211,
+  "replicates": 30,
+  "horizons": [
+    100,
+    500,
+    1000
+  ],
+  "points": [
+    [
+      1.5,
+      0.0
+    ],
+    [
+      3.0,
+      0.0
+    ],
+    [
+      1.5,
+      1.0
+    ],
+    [
+      3.0,
+      4.0
+    ]
+  ],
+  "inits": {
+    "honest": [
+      0.0,
+      0.0
+    ],
+    "flat_inflated": [
+      0.5,
+      0.0
+    ],
+    "positive_slope": [
+      0.0,
+      0.5
+    ]
+  },
+  "sigma_beta": 0.05,
+  "theta_start": "cfg.beta1 = 1 for every agent",
+  "tolerances": {
+    "inflation": 0.2,
+    "rho": 0.1,
+    "change_d": 0.1,
+    "change_rho": 0.1,
+    "change_beta": 0.25,
+    "sensitivity": 0.25,
+    "lost": 0.25,
+    "amp": 0.5
+  },
+  "receiver_rule": "beta1_i * (own true color - opponent display): color-difference sensitivity",
+  "arms": "evolving (sigma_beta > 0) vs fixed (sigma_beta = 0), paired: theta mutation draws follow (a, b) draws in the reproduction stream and are taken for every sigma_beta",
+  "controls": "honest senders (sigma_m = 0, a = b = 0) with evolving receivers at C_fight in [1.5, 3.0]; neutral reference beta1 = 0, kappa = 0 per C_fight",
+  "seed_derivation": "numpy SeedSequence(seed, spawn_key=(replicate, stream_id, generation))",
+  "streams": {
+    "strength": 0,
+    "pairs": 1,
+    "decisions": 2,
+    "fights": 3,
+    "observers": 4,
+    "reproduction": 5
+  },
+  "code_version": "501dffa4e6de047e21d7cc25f34e0d20ba93f4cd",
+  "software": {
+    "python": "3.9.15 | packaged by conda-forge | (main, Nov 22 2022, 08:48:25) \n[Clang 14.0.6 ]",
+    "numpy": "1.25.2",
+    "scipy": "1.13.1",
+    "pandas": "1.4.2",
+    "platform": "macOS-26.5.2-arm64-arm-64bit"
+  }
+}
