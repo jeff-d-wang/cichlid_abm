@@ -21,7 +21,7 @@ def sig(z):
 
 class TestConfig(unittest.TestCase):
     def test_rejects_invalid(self):
-        for bad in ({"N": 1}, {"k_bystanders": 5, "N": 6}, {"R": 0}, {"kappa": -1}, {"delta_c": 0}):
+        for bad in ({"N": 1}, {"k_bystanders": 5, "N": 6}, {"R": 0}, {"kappa": -1}, {"delta_c": 0}, {"beta3": 1, "F0": 0}):
             with self.assertRaises(ValueError):
                 SimConfig(**bad)
 
@@ -46,6 +46,22 @@ class TestLogisticRule(unittest.TestCase):
         sim.ranks[0, 0], sim.ranks[0, 1] = 0.4, -0.2
         z = 0.3 + 1.2 * (0.4 - (-0.2 + 0.5)) + 0.7 * (0.4 - (-0.2))
         self.assertAlmostEqual(sim.fight_probability(0, 1), sig(z))
+
+    def test_reserves_term(self):
+        """beta3 adds beta3 * (F_i - F0) / F0; depleted fish fight less when beta3 > 0; beta3 = 0 ignores F."""
+        sim = make_sim(beta0=0.3, beta1=1.2, beta2=0.7, beta3=2.0, F0=10.0)
+        sim.c[:2], sim.d[:2] = [0.4, -0.2], [0.0, 0.5]
+        sim.ranks[0, 0], sim.ranks[0, 1] = 0.4, -0.2
+        sim.F[0] = 7.0
+        z = 0.3 + 1.2 * (0.4 - (-0.2 + 0.5)) + 0.7 * (0.4 - (-0.2)) + 2.0 * (7.0 - 10.0) / 10.0
+        self.assertAlmostEqual(sim.fight_probability(0, 1), sig(z))
+        full = sim.fight_probability(0, 1)
+        sim.F[0] = 4.0
+        self.assertLess(sim.fight_probability(0, 1), full)
+        off = make_sim(beta3=0.0)
+        p = off.fight_probability(0, 1)
+        off.F[0] = 0.0
+        self.assertEqual(off.fight_probability(0, 1), p)
 
     def test_shared_inflation_lowers_fight_probability(self):
         pairs = [(i, j) for i in range(6) for j in range(6) if i != j]

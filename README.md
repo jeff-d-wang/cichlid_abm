@@ -8,7 +8,7 @@ The full specification is in [cichlid_signaling_abm_plan.md](cichlid_signaling_a
 
 ## Results
 
-Every analysis in the plan has been run. Each folder under `results/` holds one experiment and a README with its design, findings, intervals and caveats.
+Every analysis in the plan has been run, plus one extension beyond it (reserve dependence). Each folder under `results/` holds one experiment and a README with its design, findings, intervals and caveats.
 
 | Folder | Question it tests |
 | :--- | :--- |
@@ -17,6 +17,7 @@ Every analysis in the plan has been run. Each folder under `results/` holds one 
 | [results/deceit_sweep/](results/deceit_sweep/README.md) | How does deceit evolve from honesty across the (fight cost, deceit cost) grid? Long-horizon runs in `long_horizons/` |
 | [results/eavesdropping/](results/eavesdropping/README.md) | Does letting bystanders learn from others' fights change deceit evolution? |
 | [results/receiver_coevolution/](results/receiver_coevolution/README.md) | Does honest signaling survive when receivers' color sensitivity also evolves? |
+| [results/reserve_dependence/](results/reserve_dependence/README.md) | Does deciding to fight by your own remaining reserves change deceit evolution? |
 
 The engine, metrics and unit tests are in the repository root and [tests/](tests/). Earlier notebooks are in [archive/](archive/).
 
@@ -42,10 +43,11 @@ Each generation, a population of N = 50 fish plays T = 500 pairwise encounters.
 
 The plan defines five regimes: no signaling (1), honest signaling (2), rare-mutant invasion (3), costless deceit (4), and costly deceit swept over C_fight and κ (5).
 
-Two extensions build on this base model:
+Three extensions build on this base model:
 
 - **Eavesdropping (Phase 2):** after every fight or one-sided flee, k bystanders apply the same Elo update to their own memory of the two fish. Standoffs where both flee are not observed.
 - **Receiver co-evolution (Phase 3):** each fish's weight on the color difference becomes heritable, β1 = max(0, θ), with θ mutating alongside (a, b). Because β1 weights the whole difference between own earned color and the opponent's display, it models color sensitivity rather than trust in the opponent specifically.
+- **Reserve dependence:** each fish adds β3·(F_i − F0)/F0 to its fight decision, where F_i is its fitness so far this generation. With β3 > 0, fish drained by fight costs back down more and fish that have gained reserves fight more. Fish do not die within a generation.
 
 ## Findings
 
@@ -63,10 +65,12 @@ All results use N = 50 and mutation σ_m = 0.05, with fixed receivers unless sta
 
 **When receivers evolve, costless deceit makes them stop reading color (receiver co-evolution):** At the default fight cost with κ = 0, color sensitivity is lost (91% of fish at β1 = 0) and fights return. At C_fight = 3, κ = 4, receivers instead become more sensitive (β̄1 ≈ 2.2) and displays stay informative. No point shows recurrent oscillation within 1000 generations.
 
+**Rationing fights by reserves protects weak fish but is no brake on deceit (reserve dependence):** At C_fight = 3, κ = 4, fish that back down when depleted almost never end at zero fitness (6.7% → 0.5% at β3 = 4), and the strength-scaled signal is unchanged. At C_fight = 1.5, κ = 1, deceit instead rises with β3 (+0.60 at β3 = 4), and at κ = 0 inflation continues at every β3.
+
 Main limits:
 - Only eight sweep points were run past generation 100, and only two of them were labelled approximately stationary.
 - Resistance is claimed only against the sender strategies that were tested. No receiver mutants or joint sender/receiver mutants were tested for invasion, so the strength-scaled state at C_fight = 3, κ = 4 is an observed outcome, not a proven stable one.
-- Eavesdropping and receiver co-evolution were each run at four (C_fight, κ) points with N = 50 and M = 30 replicates.
+- Eavesdropping, receiver co-evolution and reserve dependence were each run at four (C_fight, κ) points with N = 50 and M = 30 replicates.
 
 ## Requirements
 
@@ -101,6 +105,7 @@ python3 experiments.py deceit_sweep           # sweep, neutral and honest refere
 python3 experiments.py long_horizons          # deceit_sweep/long_horizons (G = 1000), about 15 min
 python3 experiments.py eavesdropping          # bystander ablation, about 35 min
 python3 experiments.py receiver_coevolution   # evolving receivers, about 12 min
+python3 experiments.py reserve_dependence     # reserve-dependent decisions, about 22 min
 python3 report/make_figures.py                # report figures (needs long_horizons and receiver_coevolution)
 ```
 
@@ -123,14 +128,15 @@ cichlid_abm/
 ├── experiments.py    # Regimes, invasion assays, sweeps, experiment drivers
 ├── analysis.py       # Aggregation across replicates, tables, heatmaps
 ├── tests/
-│   ├── test_mechanics.py  # Decision rule, payoffs, Elo, bystanders, deceit, selection, receiver evolution, analysis calls
+│   ├── test_mechanics.py  # Decision rule (incl. reserves), payoffs, Elo, bystanders, deceit, selection, receiver evolution, analysis calls
 │   └── test_repro.py      # Seed determinism and serialization
 ├── results/
 │   ├── baseline_calibration/  # Baselines, calibration, sensitivity, neutral drift
 │   ├── invasion/              # Invasion tables, heatmaps, joint strategy search
 │   ├── deceit_sweep/          # Phase-diagram sweep; long_horizons/ for G = 1000 runs
 │   ├── eavesdropping/         # Bystander-count ablation
-│   └── receiver_coevolution/  # Heritable receiver color sensitivity
+│   ├── receiver_coevolution/  # Heritable receiver color sensitivity
+│   └── reserve_dependence/    # Fight decisions weighted by own reserves (β3 ablation)
 ├── report/
 │   ├── report.tex         # Project report (report.pdf is the built copy)
 │   ├── make_figures.py    # Draws figures/trajectories.pdf and figures/receivers.pdf
@@ -146,6 +152,8 @@ cichlid_abm/
 - Add replicates (roughly 2 to 3 times M = 30) at the three extended points that are currently unresolved.
 - Eavesdropping with β2 = 0 or a stronger rank weight, to test whether bystander information matters when it does not duplicate color.
 - Bystanders who discount what they observe or also learn from standoffs.
+- A depletion-only reserve term, β3·min(0, F_i − F0)/F0, to separate caution in depleted fish from boldness in fish with surplus reserves.
+- Death within a generation: fish whose reserves hit zero leave the population for the rest of it, which changes who meets whom.
 
 ## References
 

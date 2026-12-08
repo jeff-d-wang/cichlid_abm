@@ -1,7 +1,8 @@
 """Regimes, replicate runners, run records, and experiment drivers.
 
 Run an experiment (writes results/<name>/):
-    python3 experiments.py baseline_calibration | invasion | deceit_sweep | long_horizons | eavesdropping | receiver_coevolution
+    python3 experiments.py baseline_calibration | invasion | deceit_sweep | long_horizons | eavesdropping |
+                           receiver_coevolution | reserve_dependence
 """
 import csv
 import json
@@ -18,7 +19,7 @@ import pandas as pd
 import scipy
 
 from analysis import (band, describe_runs, dynamics_checks, dynamics_label, invasion_summary, late_summary,
-                      mean_ci, outcome_axes, plot_k_response, plot_metric_heatmaps, replicate_means, window, late_window, paired_effect, panel_classification,
+                      mean_ci, outcome_axes, plot_param_response, plot_metric_heatmaps, replicate_means, window, late_window, paired_effect, panel_classification,
                       plot_invasion_heatmaps, to_frame, oscillating, oscillation_screen, plot_arm_trajectories,
                       plot_final_distributions, plot_replicate_trajectories, sensitivity_band, trust_outcome)
 from config import SimConfig
@@ -438,54 +439,89 @@ EAVES_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"),
             ("resource_rate", "resource acquisition rate"), ("frac_net_zero", "fraction F_net = 0 (floor)")]
 
 
-def run_eavesdropping(out_dir="results/eavesdropping", seed=20261210, processes=None):
-    """Phase 2 eavesdropping ablation: k bystanders apply the Elo update after every fight or one-sided flee."""
+def _ablation(out_dir, experiment_id, param, values, points, seed, effect_metrics, effects_file, baseline_col, plots,
+              plot_file, plot_xlabel, plot_title, processes=None, **manifest):
+    """One parameter swept over `values` at fixed (C_fight, kappa) points, every init, G = G_LONG. The first value
+    is the baseline: effects are paired per-replicate differences (value - baseline), since replicate r shares every
+    random draw across values. Writes summary, effects, axes, dynamics checks and a response plot."""
     out = Path(out_dir)
-    keys = ["C_fight", "kappa", "k_bystanders", "init"]
-    write_manifest(out, "eavesdropping/k_ablation", PILOT, seed, replicates=REPS, horizons=[G_SHORT, G_MID, G_LONG],
-                   points=EAVES_POINTS, k_values=K_VALUES, inits=INITS, tolerances=TOL,
-                   pairing="bystander keys are drawn for every k, so replicate r shares all random streams across k")
-    runs = run_frames([({"C_fight": C, "kappa": kp, "k_bystanders": k, "init": i},
-                        replace(PILOT, C_fight=C, kappa=kp, k_bystanders=k, a0=a, b0=b, G=G_LONG))
-                       for C, kp in EAVES_POINTS for k in K_VALUES for i, (a, b) in INITS.items()], seed, REPS, processes)
-    neutral = run_frames([({"C_fight": C, "kappa": 0.0, "k_bystanders": k, "init": "honest"},
-                           neutral_drift(C_fight=C, k_bystanders=k, G=G_LONG))
-                          for C in sorted({C for C, _ in EAVES_POINTS}) for k in K_VALUES], seed, REPS, processes)
-    honest = run_frames([({"k_bystanders": k}, regime2(k_bystanders=k, G=G_SHORT)) for k in K_VALUES], seed, REPS, processes)
+    keys = ["C_fight", "kappa", param, "init"]
+    write_manifest(out, experiment_id, PILOT, seed, replicates=REPS, horizons=[G_SHORT, G_MID, G_LONG],
+                   points=points, inits=INITS, tolerances=TOL, **manifest)
+    runs = run_frames([({"C_fight": C, "kappa": kp, param: v, "init": i},
+                        replace(PILOT, C_fight=C, kappa=kp, a0=a, b0=b, G=G_LONG, **{param: v}))
+                       for C, kp in points for v in values for i, (a, b) in INITS.items()], seed, REPS, processes)
+    neutral = run_frames([({"C_fight": C, "kappa": 0.0, param: v, "init": "honest"},
+                           neutral_drift(C_fight=C, G=G_LONG, **{param: v}))
+                          for C in sorted({C for C, _ in points}) for v in values], seed, REPS, processes)
+    honest = run_frames([({param: v}, regime2(G=G_SHORT, **{param: v})) for v in values], seed, REPS, processes)
     for name, df in (("runs", runs), ("neutral", neutral), ("honest", honest)):
         df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
 
     summaries, effects, axes, checks = [], [], [], []
     for H in (G_SHORT, G_MID, G_LONG):
         summaries.append(late_summary(runs, keys, EVO_METRICS, H).assign(horizon=H))
-        reps = replicate_means(window(runs, H), keys, EAVES_EFFECTS)
-        base = reps.xs(0, level="k_bystanders")
-        for k in K_VALUES[1:]:
-            diff = reps.xs(k, level="k_bystanders") - base  # paired by (point, init, replicate)
+        reps = replicate_means(window(runs, H), keys, effect_metrics)
+        base = reps.xs(values[0], level=param)
+        for v in values[1:]:
+            diff = reps.xs(v, level=param) - base  # paired by (point, init, replicate)
             for (C, kp, i), g in diff.groupby(level=["C_fight", "kappa", "init"]):
-                for m in EAVES_EFFECTS:
+                for m in effect_metrics:
                     e, lo, hi, n = mean_ci(g[m].dropna())
-                    effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, "k_bystanders": k, "metric": m,
-                                    "at_k0": base.loc[(C, kp, i), m].mean(), "effect": e, "ci95_lo": lo, "ci95_hi": hi,
-                                    "n_reps": n, "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0), "no detected change")})
-        for k in K_VALUES:
-            honest_rho = window(honest[honest["k_bystanders"] == k], G_SHORT).groupby("replicate")["rho_display"].mean().mean()
-            axes.append(_axes_table(runs[runs["k_bystanders"] == k], neutral[neutral["k_bystanders"] == k],
+                    effects.append({"C_fight": C, "kappa": kp, "init": i, "horizon": H, param: v, "metric": m,
+                                    baseline_col: base.loc[(C, kp, i), m].mean(), "effect": e,
+                                    "ci95_lo": lo, "ci95_hi": hi, "n_reps": n,
+                                    "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0), "no detected change")})
+        for v in values:
+            honest_rho = window(honest[honest[param] == v], G_SHORT).groupby("replicate")["rho_display"].mean().mean()
+            axes.append(_axes_table(runs[runs[param] == v], neutral[neutral[param] == v],
                                     honest_rho, keys, H).assign(horizon=H))
-    for C, kp in EAVES_POINTS:
-        for k in K_VALUES:
-            p = runs[(runs["C_fight"] == C) & (runs["kappa"] == kp) & (runs["k_bystanders"] == k)]
-            c = dynamics_checks(p, list(INITS), G_MID, G_LONG, TOL).assign(C_fight=C, kappa=kp, k_bystanders=k)
+    for C, kp in points:
+        for v in values:
+            p = runs[(runs["C_fight"] == C) & (runs["kappa"] == kp) & (runs[param] == v)]
+            c = dynamics_checks(p, list(INITS), G_MID, G_LONG, TOL).assign(C_fight=C, kappa=kp, **{param: v})
             checks.append(c.assign(dynamics=dynamics_label(c)))
     summary = pd.concat(summaries)
     summary.to_csv(out / "summary.csv", index=False)
-    pd.DataFrame(effects).to_csv(out / "k_effects.csv", index=False)
+    pd.DataFrame(effects).to_csv(out / effects_file, index=False)
     pd.concat(axes).to_csv(out / "axes.csv", index=False)
     pd.concat(checks).to_csv(out / "dynamics_checks.csv", index=False)
-    plot_k_response(summary[(summary["horizon"] == G_LONG) & (summary["init"] == "honest")], EAVES_PLOTS,
-                    out / "k_response.png", f"Eavesdropping: late window at G = {G_LONG}, honest start, "
-                    f"M = {REPS}; bars = 95% CI across replicates")
+    plot_param_response(summary[(summary["horizon"] == G_LONG) & (summary["init"] == "honest")], param, plot_xlabel,
+                        plots, out / plot_file, plot_title)
     return out
+
+
+def run_eavesdropping(out_dir="results/eavesdropping", seed=20261210, processes=None):
+    """Phase 2 eavesdropping ablation: k bystanders apply the Elo update after every fight or one-sided flee."""
+    return _ablation(out_dir, "eavesdropping/k_ablation", "k_bystanders", K_VALUES, EAVES_POINTS, seed, EAVES_EFFECTS,
+                     "k_effects.csv", "at_k0", EAVES_PLOTS, "k_response.png", "bystanders per resolved encounter, k",
+                     f"Eavesdropping: late window at G = {G_LONG}, honest start, M = {REPS}; bars = 95% CI across replicates",
+                     processes, k_values=K_VALUES,
+                     pairing="bystander keys are drawn for every k, so replicate r shares all random streams across k")
+
+
+# ---------------------------------------------------------------- reserve-dependent decisions
+# Each fish adds beta3 * (F_i - F0) / F0 to its fight decision, F_i being its fitness so far this generation: with
+# beta3 > 0, a fish depleted by fight costs backs down more. beta3 = 0 is the base model. Decisions use pre-drawn
+# uniforms, so replicate r shares every random draw across beta3 and differences are paired. Scale: a fish that
+# has lost three fights at C_fight = 1.5 sits at (F - F0) / F0 = -0.45, so beta3 = 1-4 moves z by 0.45-1.8,
+# comparable to the color and rank terms.
+B3_VALUES = [0.0, 1.0, 2.0, 4.0]
+# The receiver co-evolution points: costless deceit at default and high fight cost, the elevated point (1.5, 1)
+# and the handicap-style point (3, 4). Fight costs drain reserves most at C_fight = 3.
+B3_POINTS = [(1.5, 0.0), (3.0, 0.0), (1.5, 1.0), (3.0, 4.0)]
+B3_EFFECTS = EAVES_EFFECTS + ["both_flee_rate", "bluff_win_rate", "one_sided_rate"]
+B3_PLOTS = EAVES_PLOTS[:5] + [("fight_rate", "fight rate")]
+
+
+def run_reserve_dependence(out_dir="results/reserve_dependence", seed=20261212, processes=None):
+    """Fight decisions that depend on the fish's own reserves, swept over beta3 at four points."""
+    return _ablation(out_dir, "reserve_dependence/beta3_ablation", "beta3", B3_VALUES, B3_POINTS, seed, B3_EFFECTS,
+                     "beta3_effects.csv", "at_beta3_0", B3_PLOTS, "beta3_response.png", "weight on own reserves, β3",
+                     f"Reserve-dependent decisions: late window at G = {G_LONG}, honest start, M = {REPS}; "
+                     f"bars = 95% CI across replicates", processes, beta3_values=B3_VALUES,
+                     reserve_term="beta3 * (F_i - F0) / F0 added to the fight logit; F_i = fitness so far this generation",
+                     pairing="decisions use pre-drawn uniforms, so replicate r shares all random streams across beta3")
 
 
 # ---------------------------------------------------------------- receiver co-evolution
@@ -630,7 +666,7 @@ def run_receiver_coevolution(out_dir="results/receiver_coevolution", seed=202612
 if __name__ == "__main__":
     runs = {"baseline_calibration": run_baseline_calibration, "invasion": run_invasion, "deceit_sweep": run_deceit_sweep,
             "long_horizons": run_long_horizons, "eavesdropping": run_eavesdropping,
-            "receiver_coevolution": run_receiver_coevolution}
+            "receiver_coevolution": run_receiver_coevolution, "reserve_dependence": run_reserve_dependence}
     name = sys.argv[1] if len(sys.argv) > 1 else "baseline_calibration"
     if name not in runs:
         sys.exit(f"unknown experiment {name!r}; choose from: {', '.join(runs)}")

@@ -18,6 +18,7 @@ class SimConfig:
     beta0: float = 0.0        # fight-decision intercept
     beta1: float = 1.0        # weight on color difference
     beta2: float = 1.0        # weight on perceived-rank difference
+    beta3: float = 0.0        # weight on own reserves (F_i - F0) / F0; > 0: depleted fish flee more (0 = ignore reserves)
     delta_c: float = 0.2      # true-color step after a fight
     K_fight: float = 0.5      # Elo step after a fight
     K_flee: float = 0.1       # Elo step after a one-sided flee
@@ -35,7 +36,7 @@ class SimConfig:
             "F0 >= 0": self.F0 >= 0, "R > 0": self.R > 0, "C_fight >= 0": self.C_fight >= 0,
             "kappa >= 0": self.kappa >= 0, "beta1 >= 0": self.beta1 >= 0, "beta2 >= 0": self.beta2 >= 0,
             "delta_c > 0": self.delta_c > 0, "K_fight > 0": self.K_fight > 0, "K_flee >= 0": self.K_flee >= 0,
-            "sigma_m >= 0": self.sigma_m >= 0, "sigma_beta >= 0": self.sigma_beta >= 0, "0 <= k_bystanders <= N-2": 0 <= self.k_bystanders <= self.N - 2,
+            "sigma_m >= 0": self.sigma_m >= 0, "F0 > 0 if beta3 != 0": self.beta3 == 0 or self.F0 > 0, "sigma_beta >= 0": self.sigma_beta >= 0, "0 <= k_bystanders <= N-2": 0 <= self.k_bystanders <= self.N - 2,
         }
         failed = [rule for rule, ok in checks.items() if not ok]
         if failed:

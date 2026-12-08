@@ -73,9 +73,12 @@ class CichlidSimulation:
         return I, J, U, W, B
 
     def fight_probability(self, i, j):
-        """i compares its own true color with j's displayed color (§2.3)."""
+        """i compares its own true color with j's displayed color (§2.3). With beta3 != 0, i also weighs its
+        current reserves F_i (fitness so far this generation) relative to the starting F0."""
         cfg, R = self.cfg, self.ranks
         z = cfg.beta0 + self.beta1[i] * (self.c[i] - self.c[j] - self.d[j]) + cfg.beta2 * (R[i, i] - R[i, j])
+        if cfg.beta3:
+            z += cfg.beta3 * (self.F[i] - cfg.F0) / cfg.F0
         return float(expit(z))
 
     def resolve(self, i, j, fight_i, fight_j, u_win, bystanders=()):
