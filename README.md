@@ -25,7 +25,7 @@ The engine, metrics and unit tests are in the repository root and [tests/](tests
 1. With receivers that always read color the same way, which sender mutations can invade an honest population when fights are costly?
 2. When deceit costs nothing, how does the short-term payoff of bluffing play out as invasion, signal inflation, and long-run population outcomes?
 3. Does a deceit cost that falls harder on weak fish suppress bluffing and restore honesty, possibly by making deceit itself track strength (handicap-style honesty)?
-4. (Phase 3) If receivers can evolve how much they trust color, does the population settle on honest signaling or cycle between bluffing and skepticism?
+4. (Phase 3) If receivers can evolve how strongly they respond to color, does the population settle on honest signaling or cycle between bluffing and skepticism?
 
 ## The model
 
@@ -41,6 +41,11 @@ Each generation, a population of N = 50 fish plays T = 500 pairwise encounters.
 - At the end of a generation, each fish pays a deceit cost of κd/s, which is steeper for weak fish. Parents are then sampled in proportion to net fitness, and offspring inherit (a, b) with small Gaussian mutations.
 
 The plan defines five regimes: no signaling (1), honest signaling (2), rare-mutant invasion (3), costless deceit (4), and costly deceit swept over C_fight and κ (5).
+
+Two extensions build on this base model:
+
+- **Eavesdropping (Phase 2):** after every fight or one-sided flee, k bystanders apply the same Elo update to their own memory of the two fish. Standoffs where both flee are not observed.
+- **Receiver co-evolution (Phase 3):** each fish's weight on the color difference becomes heritable, β1 = max(0, θ), with θ mutating alongside (a, b). Because β1 weights the whole difference between own earned color and the opponent's display, it models color sensitivity rather than trust in the opponent specifically.
 
 ## Findings
 
@@ -58,7 +63,10 @@ All results use N = 50 and mutation σ_m = 0.05, with fixed receivers unless sta
 
 **When receivers evolve, costless deceit makes them stop reading color (receiver co-evolution):** At the default fight cost with κ = 0, color sensitivity is lost (91% of fish at β1 = 0) and fights return. At C_fight = 3, κ = 4, receivers instead become more sensitive (β̄1 ≈ 2.2) and displays stay informative. No point shows recurrent oscillation within 1000 generations.
 
-Main limits: only eight sweep points were run past generation 100, only two were labelled approximately stationary, and resistance is claimed only against the strategies that were tested.
+Main limits:
+- Only eight sweep points were run past generation 100, and only two of them were labelled approximately stationary.
+- Resistance is claimed only against the sender strategies that were tested. No receiver mutants or joint sender/receiver mutants were tested for invasion, so the strength-scaled state at C_fight = 3, κ = 4 is an observed outcome, not a proven stable one.
+- Eavesdropping and receiver co-evolution were each run at four (C_fight, κ) points with N = 50 and M = 30 replicates.
 
 ## Requirements
 
@@ -68,11 +76,13 @@ Python 3.9 or later with:
 - scipy
 - pandas
 - pyarrow (for the Parquet time series)
-- matplotlib (for the heatmaps)
+- matplotlib (for the heatmaps and report figures)
 
 ```bash
 pip install numpy scipy pandas pyarrow matplotlib
 ```
+
+Building the report also needs a LaTeX distribution with `latexmk`.
 
 ## Usage
 
@@ -96,6 +106,12 @@ python3 report/make_figures.py                # report figures (needs long_horiz
 
 With no argument, `experiments.py` runs `baseline_calibration`. Each run writes a `manifest.json` with the full config, seeds, random-stream mapping, git commit, and package versions. Identical seeds and configs give bitwise-identical output. Replicate-level CSV and Parquet files are git-ignored, so regenerate them with the commands above.
 
+Build the report (reads figures from `results/` and `report/figures/`):
+
+```bash
+cd report && latexmk -pdf report.tex
+```
+
 ## Project layout
 
 ```text
@@ -107,7 +123,7 @@ cichlid_abm/
 ├── experiments.py    # Regimes, invasion assays, sweeps, experiment drivers
 ├── analysis.py       # Aggregation across replicates, tables, heatmaps
 ├── tests/
-│   ├── test_mechanics.py  # Decision rule, payoffs, Elo, deceit phenotype, selection
+│   ├── test_mechanics.py  # Decision rule, payoffs, Elo, bystanders, deceit, selection, receiver evolution, analysis calls
 │   └── test_repro.py      # Seed determinism and serialization
 ├── results/
 │   ├── baseline_calibration/  # Baselines, calibration, sensitivity, neutral drift
@@ -115,7 +131,11 @@ cichlid_abm/
 │   ├── deceit_sweep/          # Phase-diagram sweep; long_horizons/ for G = 1000 runs
 │   ├── eavesdropping/         # Bystander-count ablation
 │   └── receiver_coevolution/  # Heritable receiver color sensitivity
-├── report/           # LaTeX project report and generated tables
+├── report/
+│   ├── report.tex         # Project report (report.pdf is the built copy)
+│   ├── make_figures.py    # Draws figures/trajectories.pdf and figures/receivers.pdf
+│   ├── figures/           # Report figures
+│   └── tables/            # LaTeX tables included by report.tex
 └── archive/          # Earlier notebooks, kept for reference and never imported
 ```
 
@@ -124,6 +144,8 @@ cichlid_abm/
 - Invasion tests of rare receiver mutants and joint sender/receiver mutants around the strength-scaled state at C_fight = 3, κ = 4, to test whether it is stable.
 - Receivers with separate weights on their own record and on the rival's display, to model skepticism directly.
 - Add replicates (roughly 2 to 3 times M = 30) at the three extended points that are currently unresolved.
+- Eavesdropping with β2 = 0 or a stronger rank weight, to test whether bystander information matters when it does not duplicate color.
+- Bystanders who discount what they observe or also learn from standoffs.
 
 ## References
 
