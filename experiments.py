@@ -52,7 +52,7 @@ def code_version():
     here = Path(__file__).parent
     try:
         git = lambda *args: subprocess.run(["git", *args], cwd=here, capture_output=True, text=True, check=True).stdout.strip()
-        return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain", "--", "*.py") else "")
+        return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain", "--", ":(glob)*.py", ":(glob)tests/*.py") else "")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
