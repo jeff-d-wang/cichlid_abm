@@ -1,3 +1,4 @@
 __pycache__/
 results/**/timeseries.csv
 results/**/*_replicates.csv
+results/**/*.parquet

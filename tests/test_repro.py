@@ -48,6 +48,13 @@ class TestDeterminism(unittest.TestCase):
                 sim.run_generation()
 
 
+    def test_longer_horizon_extends_shorter_run(self):
+        """Generation-keyed streams: the first G generations of a longer run equal a G-generation run."""
+        short = CichlidSimulation(replace(CFG, G=3), 4).run()
+        long = CichlidSimulation(replace(CFG, G=5), 4).run()
+        self.assertTrue(identical(short, long[:3]))
+
+
 class TestSerialization(unittest.TestCase):
     def test_save_run(self):
         results = run_replicates(CFG, 5, [0, 1])

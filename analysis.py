@@ -140,3 +140,156 @@ def plot_invasion_heatmaps(summary, path, mutants, title):
                  fontsize=10, color="#191919")
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+# ---------------------------------------------------------------- deceit evolution (Milestone 4)
+def window(df, stop, frac=0.2):
+    """Generations [stop - frac*stop, stop): the late window of a run of `stop` generations."""
+    return df[(df["generation"] >= stop - int(round(frac * stop))) & (df["generation"] < stop)]
+
+
+def replicate_means(df, keys, metrics):
+    """Per (keys, replicate) mean of each metric over the rows given (NaN generations skipped)."""
+    return df.groupby(keys + ["replicate"])[metrics].mean()
+
+
+def window_change(df, keys, metric):
+    """Per (keys, replicate): fitted linear change of `metric` across the rows' generation span."""
+    def fit(g):
+        ok = g[metric].notna()
+        if ok.sum() < 2:
+            return NAN
+        gen = g.loc[ok, "generation"]
+        return np.polyfit(gen, g.loc[ok, metric], 1)[0] * (gen.max() - gen.min())
+    return df.groupby(keys + ["replicate"]).apply(fit)
+
+
+def late_summary(df, keys, metrics, G, frac=0.2):
+    """Per (keys, metric): late-window replicate means (mean, CI, spread), NaN share, endpoint, late change."""
+    late = window(df, G, frac)
+    reps = replicate_means(late, keys, metrics)
+    end = df[df["generation"] == G - 1]
+    rows = []
+    for k, g in reps.groupby(level=list(range(len(keys)))):
+        k = k if isinstance(k, tuple) else (k,)
+        sel = (late[keys] == pd.Series(dict(zip(keys, k)))).all(axis=1)
+        esel = (end[keys] == pd.Series(dict(zip(keys, k)))).all(axis=1)
+        for m in metrics:
+            mean, lo, hi, n = mean_ci(g[m])
+            v = g[m].dropna()
+            e = end.loc[esel, m].dropna()
+            ch = mean_ci(window_change(late[sel], keys, m)) if m in ("mean_d", "rho_display", "mean_a", "mean_b") else (NAN,) * 4
+            rows.append({**dict(zip(keys, k)), "metric": m, "late_mean": mean, "ci95_lo": lo, "ci95_hi": hi, "n_reps": n,
+                         "p05_reps": v.quantile(0.05) if len(v) else NAN, "p95_reps": v.quantile(0.95) if len(v) else NAN,
+                         "nan_frac": float(late.loc[sel, m].isna().mean()),
+                         "end_mean": e.mean() if len(e) else NAN,
+                         "end_p05": e.quantile(0.05) if len(e) else NAN, "end_p95": e.quantile(0.95) if len(e) else NAN,
+                         "late_change": ch[0], "late_change_lo": ch[1], "late_change_hi": ch[2]})
+    return pd.DataFrame(rows)
+
+
+def band(lo, hi, tol):
+    """'above' if the CI lies above +tol, 'below' if below -tol, 'within' if inside [-tol, tol], else 'unresolved'."""
+    if np.isnan(lo) or np.isnan(hi):
+        return "undefined"
+    return "above" if lo > tol else "below" if hi < -tol else "within" if -tol <= lo and hi <= tol else "unresolved"
+
+
+def outcome_axes(point_reps, neutral_reps, rho_honest, nan_frac, tol):
+    """Separate-axis description of one grid point from its late-window replicate means (plan Milestone 4).
+
+    point_reps / neutral_reps: DataFrames indexed by replicate (matched by replicate, so differences are paired).
+    """
+    m, lo, hi, _ = mean_ci((point_reps["mean_d"] - neutral_reps["mean_d"]).dropna())
+    inflation = "elevated" if lo > tol["inflation"] else "low" if hi < tol["inflation"] else "unresolved"
+    thr = rho_honest - tol["rho"]
+    rm, rlo, rhi, _ = mean_ci(point_reps["rho_display"])
+    rank = ("undefined" if nan_frac["rho_display"] > 0.5 else
+            "retained" if rlo > thr else "degraded" if rhi < thr else "unresolved")
+    cm, clo, chi, _ = mean_ci(point_reps["rho_deceit"])
+    cond = ("no expression" if nan_frac["rho_deceit"] > 0.5 else
+            "positive" if clo > 0 else "negative" if chi < 0 else "unresolved")
+    return {"inflation": inflation, "d_minus_neutral": m, "d_minus_neutral_lo": lo, "d_minus_neutral_hi": hi,
+            "rank_order": rank, "rho_display": rm, "rho_display_lo": rlo, "rho_display_hi": rhi, "rho_honest": rho_honest,
+            "condition_dependence": cond, "rho_deceit": cm, "rho_deceit_lo": clo, "rho_deceit_hi": chi}
+
+
+def plot_metric_heatmaps(table, specs, path, title):
+    """Grid heatmaps over (C_fight, kappa), one panel per metric. table: late_summary rows.
+    specs: [(metric, label, 'seq' | 'div')]. Cell text is the 95% CI half-width; hatched cells are mostly NaN."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap, Normalize, TwoSlopeNorm
+
+    seq = LinearSegmentedColormap.from_list("seq", ["#cce3fd", "#6aabf1", "#2370cd", "#0e3d7e"])
+    div = LinearSegmentedColormap.from_list("div", ["#0f4a96", "#84b9f3", "#efefef", "#f59a9a", "#b3201f"])
+    Cs, ks = sorted(table["C_fight"].unique()), sorted(table["kappa"].unique())
+    ncol = 3
+    nrow = -(-len(specs) // ncol)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.4 * ncol, 3.8 * nrow), squeeze=False, constrained_layout=True)
+    for ax, (metric, label, kind) in zip(axes.flat, specs):
+        g = table[table["metric"] == metric].set_index(["kappa", "C_fight"])
+        Z = np.array([[g.loc[(k, C), "late_mean"] for C in Cs] for k in ks])
+        HW = np.array([[(g.loc[(k, C), "ci95_hi"] - g.loc[(k, C), "ci95_lo"]) / 2 for C in Cs] for k in ks])
+        NF = np.array([[g.loc[(k, C), "nan_frac"] for C in Cs] for k in ks])
+        if kind == "div":
+            lim = max(np.nanmax(np.abs(Z)), 1e-9)
+            cmap, norm = div, TwoSlopeNorm(0.0, -lim, lim)
+        else:
+            cmap, norm = seq, Normalize(np.nanmin(Z), np.nanmax(Z))
+        im = ax.imshow(np.ma.masked_invalid(Z), origin="lower", cmap=cmap, norm=norm, aspect="auto")
+        for yi in range(len(ks)):
+            for xi in range(len(Cs)):
+                if NF[yi, xi] > 0.5 or np.isnan(Z[yi, xi]):
+                    ax.add_patch(plt.Rectangle((xi - 0.5, yi - 0.5), 1, 1, fill=False, hatch="///", edgecolor="#9c9c9c", lw=0))
+                if not np.isnan(HW[yi, xi]):
+                    light = norm(Z[yi, xi]) > 0.65 if kind == "seq" else abs(norm(Z[yi, xi]) - 0.5) > 0.35
+                    ax.text(xi, yi, f"±{HW[yi, xi]:.2f}", ha="center", va="center", fontsize=5.5,
+                            color="#ffffff" if light else "#191919")
+        ax.set_title(label, fontsize=10, color="#191919")
+        ax.set_xticks(range(len(Cs)), [f"{C:g}" for C in Cs], fontsize=7, color="#666666")
+        ax.set_yticks(range(len(ks)), [f"{k:g}" for k in ks], fontsize=7, color="#666666")
+        ax.set_xlabel("fight cost C_fight", fontsize=8, color="#666666")
+        ax.set_ylabel("deceit cost κ", fontsize=8, color="#666666")
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        cb = fig.colorbar(im, ax=ax, shrink=0.8)
+        cb.outline.set_visible(False)
+        cb.ax.tick_params(labelsize=7, colors="#666666")
+    for ax in list(axes.flat)[len(specs):]:
+        ax.axis("off")
+    fig.suptitle(f"{title}\ncolor = mean of replicate late-window means; cell text = 95% CI half-width; hatched = >50% NaN",
+                 fontsize=10, color="#191919")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def dynamics_checks(p, inits, H_mid, H_end, tol):
+    """Horizon, late-slope and initialization checks for one point. p: its rows for every init (run to H_end).
+    Every comparison is paired by replicate (same seed and replicate index across inits and horizons)."""
+    rows = []
+    for metric, t in (("mean_d", tol["change_d"]), ("rho_display", tol["change_rho"])):
+        late = {i: replicate_means(window(p[p["init"] == i], H_end), [], [metric])[metric] for i in inits}
+        for i in inits:
+            mid = replicate_means(window(p[p["init"] == i], H_mid), [], [metric])[metric]
+            for check, x in ((f"G{H_mid}->G{H_end}", late[i] - mid),
+                             (f"late change G{H_end}", window_change(window(p[p["init"] == i], H_end), [], metric))):
+                m, lo, hi, n = mean_ci(x.dropna())
+                rows.append({"metric": metric, "check": check, "init": i, "mean": m, "ci95_lo": lo, "ci95_hi": hi,
+                             "tol": t, "band": band(lo, hi, t)})
+        for a_i, b_i in ((a, b) for n_a, a in enumerate(inits) for b in inits[n_a + 1:]):
+            m, lo, hi, n = mean_ci((late[b_i] - late[a_i]).dropna())
+            rows.append({"metric": metric, "check": f"init {b_i} - {a_i} at G{H_end}", "init": "", "mean": m,
+                         "ci95_lo": lo, "ci95_hi": hi, "tol": t, "band": band(lo, hi, t)})
+    return pd.DataFrame(rows)
+
+
+def dynamics_label(checks):
+    moved = checks["band"].isin(["above", "below"])
+    is_init = checks["check"].str.startswith("init ")
+    if (moved & ~is_init).any():
+        return "transient"
+    if (moved & is_init).any():
+        return "initialization-dependent"
+    return "approximately stationary" if (checks["band"] == "within").all() else "unresolved"

@@ -243,5 +243,20 @@ class TestAnalysis(unittest.TestCase):
         self.assertEqual((panel["panel_class"], panel["invaders"]), ("invasion-supported", "up"))
 
 
+    def test_dynamics_labels(self):
+        import pandas as pd
+        from analysis import band, dynamics_label
+        self.assertEqual([band(0.2, 0.5, 0.1), band(-0.5, -0.2, 0.1), band(-0.05, 0.08, 0.1), band(-0.3, 0.05, 0.1)],
+                         ["above", "below", "within", "unresolved"])
+        mk = lambda bands, checks: pd.DataFrame({"band": bands, "check": checks})
+        self.assertEqual(dynamics_label(mk(["above", "within"], ["G500->G1000", "init a - b at G1000"])), "transient")
+        self.assertEqual(dynamics_label(mk(["within", "below"], ["G500->G1000", "init a - b at G1000"])),
+                         "initialization-dependent")
+        self.assertEqual(dynamics_label(mk(["within", "within"], ["late change G1000", "init a - b at G1000"])),
+                         "approximately stationary")
+        self.assertEqual(dynamics_label(mk(["within", "unresolved"], ["late change G1000", "init a - b at G1000"])),
+                         "unresolved")
+
+
 if __name__ == "__main__":
     unittest.main()
