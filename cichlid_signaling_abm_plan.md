@@ -233,6 +233,7 @@ Other agents or developers implementing this plan should actively monitor and re
 1. **Fitness Floor & Selection Collapse ($F_i^{\text{net}} = 0$):**
    - *Gap:* If $C_{\text{fight}}$ or $\kappa$ is large relative to accumulated rewards and $F_0$, many agents may end a generation with $F_i^{\text{net}} = 0$. Reproduction can become highly concentrated, or all-zero fallback can erase selection for that generation.
    - *Mitigation:* Keep the §2.4 selection rule throughout the primary sweep; record raw fitness, zero-fitness fractions, fallback frequency, and $N_{\text{parent}}$. Flag affected regions and check sensitivity to $F_0$. If softmax is examined, use a separately labeled experiment with specified selection intensity, not a configuration-dependent replacement.
+   - *Checked:* a within-generation death variant (agents at $F_i \le 0$ sit out the rest of the generation) changed no invasion class or evolutionary outcome at $C_{\text{fight}} \ge 2.5$; see `results/within_generation_death/`.
 
 2. **Unbounded True Color Drift vs. Deceit Scale:**
    - *Gap:* Because $c_i$ changes by $\pm \Delta c$ per fight without decay or bounds, its variance grows with $T$. If $d$ grows without limit under $\kappa = 0$, then $c_i - \tilde{c}_j$ may saturate $\sigma(\cdot)$ at 0 or 1.

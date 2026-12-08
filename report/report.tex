@@ -69,7 +69,10 @@ stopped reading color, which brought back contests (the share of encounters in w
 from 0.08 to 0.74) but left deceit in place, and when fights were very costly, a minority of receivers kept reading
 color and deceit kept growing. With a small deceit cost, receivers turned down their sensitivity and deceit fell to
 less than half its level under fixed receivers. The strength-scaled signal survived, with receivers there becoming
-twice as sensitive to color, and we found no cycles of bluffing and skepticism.
+twice as sensitive to color, and we found no cycles of bluffing and skepticism. Making fish back down when their
+reserves ran low kept weak fish from ending a generation with nothing when fights were very costly, but it did not curb
+deceit and raised it where the deceit cost was small. Letting fish die once their fitness reached zero, instead of
+playing on at zero, changed none of our results.
 
 \section{Purpose}
 Many animals avoid fights by signaling how strong they are \citep{maynardsmith1973,rohwer1975}. In the cichlid
@@ -139,6 +142,13 @@ and the rival's display, lowering it means ignoring color altogether rather than
 We therefore call it \emph{color sensitivity} rather than trust, because a model with separate weights on the two cues
 would answer a different question.
 
+Two further variants concern a fish's own condition. With \emph{reserve dependence}, each fish adds
+$\beta_3 (F_i - F_0)/F_0$ to its fight logit, where $F_i$ is its fitness so far in the generation, so a fish drained by
+fight costs backs down more, and because most fish gain resources over a generation, a fish with spare reserves also
+fights more. With \emph{death}, a fish whose fitness reaches zero sits out the rest of the generation. Under the floor
+such a fish already leaves no offspring, so death only matters for fish that would have recovered and for the encounters
+a depleted fish would still have had.
+
 We measure honesty with Spearman rank correlations between strength and three quantities, namely earned color
 ($\rho_{\text{true}}$), displayed color ($\rho_{\text{display}}$) and deceit itself ($\rho_{\text{deceit}}$), where a
 correlation of 1 means the quantity ranks fish perfectly by strength, and we measure inflation by mean deceit $\bar d$.
@@ -165,7 +175,10 @@ described below. The \emph{eavesdropping} experiment used $k \in \{0, 2, 5, 10\}
 boundaries found above, $(C_{\text{fight}}, \kappa) = (0.5, 2), (1.5, 2), (2, 8)$ and $(3, 4)$. The
 \emph{evolving-receiver} experiment ran four points, namely free bluffing at $C_{\text{fight}} = 1.5$ and 3, the
 elevated-deceit point $(1.5, 1)$ and the strength-scaled point $(3, 4)$, once with evolving and once with fixed
-receivers, alongside a control with evolving receivers and no deceit.
+receivers, alongside a control with evolving receivers and no deceit. The \emph{reserve} experiment ran
+$\beta_3 \in \{0, 1, 2, 4\}$ at the same four points. Death can only matter where fighting drains fitness, so the
+\emph{death} check was confined to high fight cost, repeating the long runs at $(3, 0)$, $(3, 4)$ and $(3, 16)$ and the
+invasion panel at $C_{\text{fight}} = 2.5$ and 3 (1000 replicates per cell) with and without death.
 
 \subsection{Comparisons and statistics}
 Runs with the same replicate number share strengths, pairings and random draws across settings, so differences between
@@ -189,8 +202,8 @@ fix the thresholds for calling outcomes:
 these tolerances.
 \end{itemize}
 
-The eavesdropping and receiver experiments compare each run with its own baseline ($k = 0$, or fixed receivers)
-under the same random draws, so their effects are paired by replicate. A 300-generation pilot, run before the receiver
+The eavesdropping, receiver, reserve and death experiments compare each run with its own baseline ($k = 0$, fixed
+receivers, $\beta_3 = 0$ or no death) under the same random draws, so their effects are paired by replicate. A 300-generation pilot, run before the receiver
 experiment, fixed its tolerances: mean $\beta_1$ counts as \emph{lost} if its interval lies below 0.25 and as
 \emph{reduced} or \emph{increased} if it lies beyond $1 \pm 0.25$, while changes smaller than 0.25 do not count as
 movement. We would call a point \emph{oscillating} only if, for both $\bar\beta_1$ and $\bar d$ and from every start,
@@ -205,7 +218,7 @@ $T = 250, 1000$) and grew with $\gamma$, $T$ and fight cost. Reading color did n
 though: $\rho_{\text{true}}$ was slightly lower, because fish that avoid fights earn less color. At
 $C_{\text{fight}} = 3$, about a quarter of honest signalers ended a generation at zero fitness, which concentrates
 reproduction in fewer parents (29 of 50 on average), so results at the highest fight cost should be read with this
-in mind.
+in mind, although letting such fish die instead changed none of them (see below).
 
 \begin{table}[!tbp]
 \centering\small
@@ -359,6 +372,26 @@ fixed receivers as with evolving ones, swings in sensitivity at $(3, 4)$ did not
 individual runs showed a single excursion or steady drift. This resembles our earlier allele-based model, in which
 skeptics nearly fixed and bluffing then swung freely, although the mechanics differ too much to compare numbers.
 
+\subsection{Rationing fights by reserves protects weak fish, not honesty}
+With everyone honest, making fish back down when depleted slightly lowered the wrong-flee rate (by 0.020 at
+$\beta_3 = 4$), since a fish's reserves reflect its past wins and so its strength. Under evolution, the main gain was
+at the strength-scaled point $(3, 4)$, where the share of fish ending a generation at zero fitness fell from 6.7\% to
+0.5\% and mean fitness from an honest start rose by 0.8, while deceit, its slope and the rank order of displays stayed
+as they were. Elsewhere it did nothing to curb deceit. At $(1.5, 1)$ mean deceit rose with $\beta_3$, by 0.60 to 0.75 at
+$\beta_3 = 4$ depending on the starting genotype, and free bluffing kept inflating at every $\beta_3$. Because fish
+also gain reserves by winning resources, the term makes successful fish bolder as well as drained fish cautious, and we
+cannot tell which side raised deceit at $(1.5, 1)$.
+
+\subsection{Letting depleted fish die changes no conclusion}
+At $C_{\text{fight}} = 3$ a fight costs more than the resource even for the winner, and with everyone honest, death
+removed a sixth of all encounters. It still changed none of our calls. Of 180 mutant cells in the invasion panel, one
+changed class, from unresolved to resisted, matching the original call made with fewer replicates. The 48 effects that
+did shift all made bluffing slightly less profitable, by 3--4\% for flat bluffers when $\kappa \le 2$, so costly fights
+still favored the bluffer. In the long runs mean deceit was unchanged at all three points from every start, the
+strength-scaled signal at $(3, 4)$ kept $\rho_{\text{display}} = 0.91$, and the only consistent change was a drop of
+0.03 in $\rho_{\text{display}}$ at $(3, 16)$, where dead fish stop earning color. At $C_{\text{fight}} = 1.5$ fewer
+than 1 fish in 500 ever reached zero fitness, so death hardly acts there.
+
 \begin{figure}[!tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/receivers.pdf}
@@ -380,14 +413,16 @@ evolving / fixed receivers. All three starting genotypes gave the same sensitivi
 \textbf{Answers to the five questions:}
 \begin{enumerate}[label=(\arabic*),leftmargin=*]
 \item When bluffing is free, every bluffer we tested invades, and costly fights help the bluffer, because avoiding a
-fight is worth more when fights hurt.
+fight is worth more when fights hurt. This held when fish that ran out of fitness died.
 \item Free bluffing inflates without limit, destroys the rank information in color and leaves resources unclaimed as
 fish defer to each other. Because selection acts within the population, this collective loss does nothing to stop it.
 \item A strength-dependent cost does restore honest signaling: weak-fish bluffing disappears first, and at high cost
 all deceit does. At moderate cost with costly fights, deceit survives but becomes concentrated in strong fish, and the
 display carries more information about strength than earned color alone. This matches the handicap pattern, and the
-state also survived evolving receivers, which became more sensitive to color there, although we have not tested
-whether it resists rare mutant senders or receivers. In the high-cost region almost no deceit is expressed, so the
+state also survived evolving receivers, which became more sensitive to color there, as well as reserve-dependent
+fleeing and the death of depleted fish, although we have not tested whether it resists rare mutant senders or
+receivers. Fish that back down when their reserves run low do not add to the cost's effect, since they protected weak
+fish where fights were costly but raised deceit where its cost was small. In the high-cost region almost no deceit is expressed, so the
 cost keeps signals honest while very little of it is actually paid, in line with the argument that the cost of
 deviating is what counts \citep{lachmann2001,szamado2011}.
 \item Watching other fish's contests slightly improves decisions but does not change how deceit evolves, likely
@@ -410,6 +445,8 @@ points were followed to 1000 generations, of which only two met our standard for
 fixation or about strategies outside the tested set. We added replicates only where calls were unresolved, which
 slightly favors reaching a call.
 \item At the highest fight cost, many fish end a generation at zero fitness, which distorts selection there.
+Letting them die did not change our results, but a higher death threshold or a smaller $F_0$ would make death matter
+more.
 \item We tuned fight decisiveness so that earned color would be informative rather than calibrating the model to
 measured cichlid behavior, and biological claims would need empirical tests.
 \end{enumerate}
@@ -418,13 +455,17 @@ measured cichlid behavior, and biological claims would need empirical tests.
 skepticism directly, and invasion tests of mutant receivers and senders around the strength-scaled state would test
 whether it is stable. Longer runs would settle the points still changing at generation 1000, and bystanders who
 discount what they see, or who also learn from standoffs, would model forms of the observational learning real
-cichlids use \citep{grosenick2007} that we have not yet tested.
+cichlids use \citep{grosenick2007} that we have not yet tested. A reserve term that only penalizes depletion would
+separate caution in drained fish from boldness in successful ones.
 
+\begin{sloppypar}
 \textbf{Reproducibility:} All code is in the repository root, where running \texttt{python3 experiments.py} with
 \texttt{baseline\_calibration}, \texttt{invasion}, \texttt{deceit\_sweep}, \texttt{long\_horizons},
-\texttt{eavesdropping} and \texttt{receiver\_coevolution} regenerates every result from fixed
+\texttt{eavesdropping}, \texttt{receiver\_coevolution}, \texttt{reserve\_dependence} and
+\texttt{within\_generation\_death} regenerates every result from fixed
 seeds, with each run writing a manifest of its configuration, seeds, code version and package versions, and
 \texttt{python3 report/make\_figures.py} redraws Figs.~\ref{fig:traj} and~\ref{fig:receivers}.
+\end{sloppypar}
 
 {\small
 \bibliographystyle{abbrvnat}

@@ -25,6 +25,7 @@ class SimConfig:
     sigma_m: float = 0.05     # mutation s.d. on deceit genotype (a, b)
     sigma_beta: float = 0.0   # Phase 3: mutation s.d. on color-sensitivity genotype theta (0 = fixed receivers)
     k_bystanders: int = 0     # Phase 2 eavesdroppers per resolved encounter
+    death: bool = False       # fish whose running F reaches 0 sit out the rest of the generation (their encounters are skipped)
     a0: float = 0.0           # initial deceit intercept, every agent
     b0: float = 0.0           # initial deceit slope, every agent
     color_after_flee: bool = False  # sensitivity variant only (§2.3): also step color after one-sided flees
@@ -36,7 +37,7 @@ class SimConfig:
             "F0 >= 0": self.F0 >= 0, "R > 0": self.R > 0, "C_fight >= 0": self.C_fight >= 0,
             "kappa >= 0": self.kappa >= 0, "beta1 >= 0": self.beta1 >= 0, "beta2 >= 0": self.beta2 >= 0,
             "delta_c > 0": self.delta_c > 0, "K_fight > 0": self.K_fight > 0, "K_flee >= 0": self.K_flee >= 0,
-            "sigma_m >= 0": self.sigma_m >= 0, "F0 > 0 if beta3 != 0": self.beta3 == 0 or self.F0 > 0, "sigma_beta >= 0": self.sigma_beta >= 0, "0 <= k_bystanders <= N-2": 0 <= self.k_bystanders <= self.N - 2,
+            "sigma_m >= 0": self.sigma_m >= 0, "F0 > 0 if beta3 != 0": self.beta3 == 0 or self.F0 > 0, "F0 > 0 if death": not self.death or self.F0 > 0, "sigma_beta >= 0": self.sigma_beta >= 0, "0 <= k_bystanders <= N-2": 0 <= self.k_bystanders <= self.N - 2,
         }
         failed = [rule for rule, ok in checks.items() if not ok]
         if failed:

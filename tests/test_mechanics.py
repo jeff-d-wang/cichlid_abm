@@ -21,7 +21,7 @@ def sig(z):
 
 class TestConfig(unittest.TestCase):
     def test_rejects_invalid(self):
-        for bad in ({"N": 1}, {"k_bystanders": 5, "N": 6}, {"R": 0}, {"kappa": -1}, {"delta_c": 0}, {"beta3": 1, "F0": 0}):
+        for bad in ({"N": 1}, {"k_bystanders": 5, "N": 6}, {"R": 0}, {"kappa": -1}, {"delta_c": 0}, {"beta3": 1, "F0": 0}, {"death": True, "F0": 0}):
             with self.assertRaises(ValueError):
                 SimConfig(**bad)
 
@@ -151,6 +151,32 @@ class TestResolution(unittest.TestCase):
             self.assertEqual(len(set(row)), 4)
             self.assertNotIn(i, row)
             self.assertNotIn(j, row)
+
+
+class TestDeath(unittest.TestCase):
+    def test_depleted_fish_sit_out_only_with_death(self):
+        """With death, a fish at F <= 0 takes part in no encounter; other encounters and draws are unchanged."""
+        runs = {}
+        for death in (False, True):
+            sim = make_sim(seed=3, T=200, death=death)
+            sim.F[0] = 0.0
+            I, J, *_ = sim.draw_round_inputs()
+            c0, rank0 = sim.c[0], sim.ranks[:, 0].copy()
+            m = sim.play_generation()
+            involved = int(np.sum((I == 0) | (J == 0)))
+            runs[death] = (sim, m, involved, c0, rank0)
+        sim, m, involved, c0, rank0 = runs[True]
+        self.assertGreater(involved, 0)
+        self.assertEqual(m["n_skipped"], involved)
+        self.assertEqual(m["n_encounters"], 200 - involved)
+        self.assertEqual((sim.F[0], sim.c[0]), (0.0, c0))
+        self.assertTrue(np.array_equal(sim.ranks[:, 0], rank0))
+        self.assertEqual(sim.F_net[0], 0.0)
+        self.assertGreaterEqual(m["frac_depleted"], 1 / 6)
+        off, m_off = runs[False][0], runs[False][1]
+        self.assertEqual(m_off["n_skipped"], 0)
+        self.assertEqual(m_off["n_encounters"], 200)
+        self.assertNotEqual(off.F[0], 0.0)
 
 
 class TestDeceitAndSelection(unittest.TestCase):

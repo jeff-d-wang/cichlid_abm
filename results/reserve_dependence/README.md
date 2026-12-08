@@ -8,7 +8,7 @@ Regenerate with `python3 experiments.py reserve_dependence` (seed 20261212; abou
 
 z += β3 · (F_i − F0) / F0
 
-Here F_i is the fish's fitness so far this generation: F0 at the start, plus resources won, minus fight costs paid. With β3 > 0 a fish drained by fights backs down more, and a fish that has gained reserves fights more. Most fish end a generation above F0, so the term works as a winner effect as well as a caution effect. β3 = 0 is the base model. Fish do not die within a generation; that is a separate, untested extension.
+Here F_i is the fish's fitness so far this generation: F0 at the start, plus resources won, minus fight costs paid. With β3 > 0 a fish drained by fights backs down more, and a fish that has gained reserves fights more. Most fish end a generation above F0, so the term works as a winner effect as well as a caution effect. β3 = 0 is the base model. Fish do not die within a generation here; death is checked separately in `../within_generation_death/`.
 
 **Earlier "health" in `archive/`.** The archived notebook gave each fish `health = 1`, charged `fight_cost` per fight, and weighted reproduction by `health + resource`, floored at 1e-9. That is the same accounting as F here, with its floor at 0. Health there never affected decisions or killed a fish, so this term is new behavior, not a port.
 

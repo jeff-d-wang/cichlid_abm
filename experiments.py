@@ -2,7 +2,7 @@
 
 Run an experiment (writes results/<name>/):
     python3 experiments.py baseline_calibration | invasion | deceit_sweep | long_horizons | eavesdropping |
-                           receiver_coevolution | reserve_dependence
+                           receiver_coevolution | reserve_dependence | within_generation_death
 """
 import csv
 import json
@@ -127,7 +127,8 @@ def invasion_assay(cfg, a_mut, b_mut, n_mut, seed, replicates):
         F_mut, F_res, F_bar = F[:n_mut].mean(), F[n_mut:].mean(), F.mean()
         rows.append({"replicate": r, "s_mut": (F_mut - F_res) / F_bar if F_bar > 0 else float("nan"),
                      "F_mut": F_mut, "F_res": F_res, "mean_F_net": F_bar, "fallback": int(sim.fallback),
-                     "frac_net_zero": m["frac_net_zero"], "fight_rate": m["fight_rate"],
+                     "frac_net_zero": m["frac_net_zero"], "frac_depleted": m["frac_depleted"],
+                     "skipped_rate": m["skipped_rate"], "fight_rate": m["fight_rate"],
                      "d_mut": d_mut.mean(), "expressed_mut": float(np.mean(d_mut > 0)),
                      "cost_mut": float(np.mean(cfg.kappa * d_mut / sim.s[:n_mut]))})
     return rows
@@ -440,7 +441,7 @@ EAVES_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"),
 
 
 def _ablation(out_dir, experiment_id, param, values, points, seed, effect_metrics, effects_file, baseline_col, plots,
-              plot_file, plot_xlabel, plot_title, processes=None, **manifest):
+              plot_file, plot_xlabel, plot_title, processes=None, metrics=EVO_METRICS, honest_C=PILOT.C_fight, **manifest):
     """One parameter swept over `values` at fixed (C_fight, kappa) points, every init, G = G_LONG. The first value
     is the baseline: effects are paired per-replicate differences (value - baseline), since replicate r shares every
     random draw across values. Writes summary, effects, axes, dynamics checks and a response plot."""
@@ -454,13 +455,14 @@ def _ablation(out_dir, experiment_id, param, values, points, seed, effect_metric
     neutral = run_frames([({"C_fight": C, "kappa": 0.0, param: v, "init": "honest"},
                            neutral_drift(C_fight=C, G=G_LONG, **{param: v}))
                           for C in sorted({C for C, _ in points}) for v in values], seed, REPS, processes)
-    honest = run_frames([({param: v}, regime2(G=G_SHORT, **{param: v})) for v in values], seed, REPS, processes)
+    honest = run_frames([({param: v}, regime2(C_fight=honest_C, G=G_SHORT, **{param: v})) for v in values], seed, REPS,
+                        processes)
     for name, df in (("runs", runs), ("neutral", neutral), ("honest", honest)):
         df.to_parquet(out / f"{name}_timeseries.parquet", index=False)
 
     summaries, effects, axes, checks = [], [], [], []
     for H in (G_SHORT, G_MID, G_LONG):
-        summaries.append(late_summary(runs, keys, EVO_METRICS, H).assign(horizon=H))
+        summaries.append(late_summary(runs, keys, metrics, H).assign(horizon=H))
         reps = replicate_means(window(runs, H), keys, effect_metrics)
         base = reps.xs(values[0], level=param)
         for v in values[1:]:
@@ -522,6 +524,68 @@ def run_reserve_dependence(out_dir="results/reserve_dependence", seed=20261212, 
                      f"bars = 95% CI across replicates", processes, beta3_values=B3_VALUES,
                      reserve_term="beta3 * (F_i - F0) / F0 added to the fight logit; F_i = fitness so far this generation",
                      pairing="decisions use pre-drawn uniforms, so replicate r shares all random streams across beta3")
+
+
+# ---------------------------------------------------------------- within-generation death (targeted check)
+# A fish whose running F reaches 0 sits out the rest of the generation: its encounters are skipped, not redrawn, so
+# every random draw is shared with death = False and comparisons are paired by replicate. Under the fitness floor
+# such a fish already leaves no offspring; death only removes recoverers and the encounters a depleted fish still
+# has. A pre-run probe found both negligible at C_fight = 1.5 and large at C_fight = 3 while fish still fight, so
+# the check covers the high-fight-cost side only.
+DEATH_POINTS = [(3.0, 0.0), (3.0, 4.0), (3.0, 16.0)]  # costless deceit, handicap-style point, resistant point
+DEATH_INVASION_C = [2.5, 3.0]
+DEATH_INVASION_M = 1000  # every cell at the refined replicate count, both arms
+DEATH_EXTRA = ["frac_depleted", "skipped_rate"]
+DEATH_EFFECTS = B3_EFFECTS + DEATH_EXTRA
+DEATH_PLOTS = [("mean_d", "mean deceit d̄"), ("mean_b", "mean slope b̄"), ("rho_display", "ρ_display = Spearman(c̃, s)"),
+               ("resource_rate", "resource acquisition rate"), ("fight_rate", "fight rate"),
+               ("frac_depleted", "fraction F ≤ 0 at generation end")]
+
+
+def run_within_generation_death(out_dir="results/within_generation_death", seed=20261213, invasion_seed=20261208,
+                                processes=None):
+    """Death within a generation vs the fitness floor, at high fight cost: long runs and the rare-mutant panel."""
+    out = Path(out_dir)
+    _ablation(out, "within_generation_death/death_vs_floor", "death", [False, True], DEATH_POINTS, seed, DEATH_EFFECTS,
+              "death_effects.csv", "at_no_death", DEATH_PLOTS, "death_response.png", "death within a generation (0 = off, 1 = on)",
+              f"Within-generation death: late window at G = {G_LONG}, honest start, M = {REPS}; bars = 95% CI across replicates",
+              processes, metrics=EVO_METRICS + DEATH_EXTRA + ["one_sided_rate"], honest_C=3.0,
+              death_rule="F_i <= 0 during a generation: encounters involving i are skipped for the rest of it",
+              pairing="skipped, not redrawn: replicate r shares every random draw across death on/off",
+              honest_baseline="Regime 2 at C_fight = 3 (with death, behavior depends on C_fight)",
+              invasion={"C_grid": DEATH_INVASION_C, "kappa_grid": GRID_KAPPA, "panel": {**INVASION_PANEL, "control": (0.0, 0.0)},
+                        "n_mut": 2, "replicates": DEATH_INVASION_M, "seed": invasion_seed})
+
+    keys = ["C_fight", "kappa", "death"]
+    strategies = {**INVASION_PANEL, "control": (0.0, 0.0)}
+    data = pd.concat([run_invasions([(replace(PILOT, C_fight=C, kappa=k, death=dv), name, a, b, 2, invasion_seed,
+                                      range(DEATH_INVASION_M))
+                                     for C in DEATH_INVASION_C for k in GRID_KAPPA for name, (a, b) in strategies.items()],
+                                    processes).assign(death=dv) for dv in (False, True)], ignore_index=True)
+    data.to_csv(out / "invasion_replicates.csv", index=False)
+    summary = invasion_summary(data, keys)
+    summary.to_csv(out / "invasion_summary.csv", index=False)
+    panel_classification(summary, keys).to_csv(out / "invasion_panel_classification.csv", index=False)
+
+    # Paired by replicate: (mutant - control) s_mut with death minus the same without death.
+    idx = ["C_fight", "kappa", "mutant", "replicate"]
+    s = data.set_index(idx + ["death"])["s_mut"].unstack("death")
+    ctrl = s.xs("control", level="mutant")
+    matched = s - ctrl.reindex(s.droplevel("mutant").index).set_axis(s.index)
+    cls = summary.set_index(["C_fight", "kappa", "mutant", "death"])["class"].unstack("death")
+    dep = data.groupby(["C_fight", "kappa", "mutant", "death"])["frac_depleted"].mean().unstack("death")
+    rows = []
+    for (C, k, mut), g in (matched[True] - matched[False]).groupby(level=["C_fight", "kappa", "mutant"]):
+        if mut == "control":
+            continue
+        e, lo, hi, n = mean_ci(g.dropna())
+        rows.append({"C_fight": C, "kappa": k, "mutant": mut, "effect_change": e, "ci95_lo": lo, "ci95_hi": hi, "n_reps": n,
+                     "call": {"above": "increase", "below": "decrease"}.get(band(lo, hi, 0.0), "no detected change"),
+                     "class_no_death": cls.loc[(C, k, mut), False], "class_death": cls.loc[(C, k, mut), True],
+                     "class_changed": cls.loc[(C, k, mut), False] != cls.loc[(C, k, mut), True],
+                     "frac_depleted_no_death": dep.loc[(C, k, mut), False], "frac_depleted_death": dep.loc[(C, k, mut), True]})
+    pd.DataFrame(rows).to_csv(out / "invasion_death_effects.csv", index=False)
+    return out
 
 
 # ---------------------------------------------------------------- receiver co-evolution
@@ -666,7 +730,8 @@ def run_receiver_coevolution(out_dir="results/receiver_coevolution", seed=202612
 if __name__ == "__main__":
     runs = {"baseline_calibration": run_baseline_calibration, "invasion": run_invasion, "deceit_sweep": run_deceit_sweep,
             "long_horizons": run_long_horizons, "eavesdropping": run_eavesdropping,
-            "receiver_coevolution": run_receiver_coevolution, "reserve_dependence": run_reserve_dependence}
+            "receiver_coevolution": run_receiver_coevolution, "reserve_dependence": run_reserve_dependence,
+            "within_generation_death": run_within_generation_death}
     name = sys.argv[1] if len(sys.argv) > 1 else "baseline_calibration"
     if name not in runs:
         sys.exit(f"unknown experiment {name!r}; choose from: {', '.join(runs)}")

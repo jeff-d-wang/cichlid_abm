@@ -8,7 +8,7 @@ from metrics import generation_metrics
 # Two configs run with the same seed therefore see identical strengths, pairings and uniforms in
 # every generation, even when their outcomes differ.
 STREAMS = {"strength": 0, "pairs": 1, "decisions": 2, "fights": 3, "observers": 4, "reproduction": 5}
-COUNT_KEYS = ("fights", "one_sided", "both_flee", "wrong_flee", "bluff_wins", "saturated")
+COUNT_KEYS = ("fights", "one_sided", "both_flee", "wrong_flee", "bluff_wins", "saturated", "skipped", "depleted")
 
 
 def stream_rng(seed, replicate, stream, generation):
@@ -132,9 +132,15 @@ class CichlidSimulation:
         I, J, U, W, B = self.draw_round_inputs()
         for t in range(self.cfg.T):
             i, j = I[t], J[t]
+            # F only rises through encounters, so F <= 0 here means dead for the rest of the generation; its F_net is
+            # already 0. Skipping (rather than redrawing) keeps every random draw shared with death = False.
+            if self.cfg.death and (self.F[i] <= 0 or self.F[j] <= 0):
+                self.counts["skipped"] += 1
+                continue
             p_i, p_j = self.fight_probability(i, j), self.fight_probability(j, i)  # simultaneous
             self.counts["saturated"] += int(not 0.01 <= p_i <= 0.99) + int(not 0.01 <= p_j <= 0.99)
             self.resolve(i, j, U[t, 0] < p_i, U[t, 1] < p_j, W[t], B[t])
+        self.counts["depleted"] = int(np.sum(self.F <= 0))
         self.F_raw, self.F_net, self.weights, self.fallback = self.selection()
         return generation_metrics(self.generation, self.a, self.b, self.s, self.c, self.d,
                                   self.F_raw, self.F_net, self.weights, self.fallback, self.counts, self.cfg.R,

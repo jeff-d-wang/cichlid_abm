@@ -43,6 +43,9 @@ def generation_metrics(generation, a, b, s, c, d, F_raw, F_net, weights, fallbac
         "n_resources": n_res, "resource_rate": rate(n_res, n_enc), "resources_per_fish": n_res * R / len(s),
         "n_decisions": 2 * n_enc, "n_saturated": counts["saturated"],
         "saturation_rate": rate(counts["saturated"], 2 * n_enc),
+        # within-generation depletion: F <= 0 at generation end (dead if cfg.death), encounters skipped as a result
+        "frac_depleted": counts["depleted"] / len(s), "n_skipped": counts["skipped"],
+        "skipped_rate": rate(counts["skipped"], n_enc + counts["skipped"]),
         # fitness and selection
         "mean_F_raw": float(np.mean(F_raw)), "mean_F_net": float(np.mean(F_net)),
         "F_raw_q05": q05, "F_raw_q25": q25, "F_raw_q50": q50, "F_raw_q75": q75, "F_raw_q95": q95,
