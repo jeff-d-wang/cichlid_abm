@@ -53,26 +53,19 @@ Luke Smallwood, Vivek Chelur, Ryan Joyce, William Montague, Jeffrey Wang
 \vspace{-4pt}
 \section*{Abstract}
 \vspace{-2pt}
-Cichlid fish often settle contests with color instead of combat, which only works if color tracks strength. We
-built an agent-based model in which fish earn color by winning fights and can also add fake color, and in which the
-amount of faking is inherited and evolves. When every fish is honest, reading color helps, lowering the fight rate
-(0.219 against 0.245) and raising mean fitness (11.17 against 10.14). When faking is free, it pays: every bluffing
-strategy we tested had a fitness advantage in an honest population, and costlier fights made bluffing \emph{more}
-profitable rather than less. Left to evolve, free bluffing never settled, and after 1000 generations fake color was
-still growing, displays no longer ranked fish by strength, and fish backed down from each other so often that most
-resources went unclaimed. A cost of faking that falls harder on weak fish changed this. A high cost kept faking out
-entirely, while a moderate cost combined with costly fights did something less expected, concentrating faking in
-strong fish until the displayed color ranked fish by strength better than honest color did (rank correlation 0.91
-against 0.69). Letting bystanders learn by watching fights changed behavior slightly but left deceit unchanged,
-whereas letting receivers evolve how much weight they give to color mattered more. With free bluffing, receivers
-stopped reading color, which brought back contests (the share of encounters in which a fish took the resource rose
-from 0.08 to 0.74) but left deceit in place, and when fights were very costly, a minority of receivers kept reading
-color and deceit kept growing. With a small deceit cost, receivers turned down their sensitivity and deceit fell to
-less than half its level under fixed receivers. The strength-scaled signal survived, with receivers there becoming
-twice as sensitive to color, and we found no cycles of bluffing and skepticism. Making fish back down when their
-reserves ran low kept weak fish from ending a generation with nothing when fights were very costly, but it did not curb
-deceit and raised it where the deceit cost was small. Letting fish die once their fitness reached zero, instead of
-playing on at zero, changed none of our results.
+Cichlid fish often settle contests with color instead of combat, which works only while color tracks strength. Whether
+such signals stay honest when cheating pays is a general question in animal communication. We built an agent-based model in which fish earn color by winning fights, can add fake color,
+and pass on how much they fake, and we combined invasion tests of rare bluffers with evolutionary
+runs of up to 1000 generations. Honest color lowered the fight rate and raised mean fitness, each by about 10\%. Free faking invaded at every fight cost, and costlier fights made it more profitable. Left to
+evolve, it never settled: fake color kept growing, displays stopped ranking fish by strength, and most resources went
+unclaimed. A faking cost that falls harder on weak fish changed this. A high cost kept faking out, while a moderate
+cost combined with costly fights concentrated faking in strong fish until displays ranked fish by strength better than
+honest color did (rank correlation 0.91 against 0.69). Bystanders that learned by watching fights left deceit
+unchanged. Receivers that could evolve their sensitivity to color stopped reading it when faking was free, which
+brought back contests without removing deceit, but became more sensitive at the strength-scaled point, and we found no
+cycles of bluffing and skepticism. Neither fleeing when reserves ran low nor the death of depleted fish changed these
+conclusions. In our model, costly fights made bluffing pay more, whereas a cost of cheating that falls hardest on weak
+fish kept the signal honest and could make it more informative than honest color.
 
 \section{Purpose}
 Many animals avoid fights by signaling how strong they are \citep{maynardsmith1973,rohwer1975}. In the cichlid
@@ -83,7 +76,18 @@ social setting \citep{laloggia2022}. A signal like this is open to cheating, sin
 win contests without fighting, and if cheating is cheap, cheaters should spread until color means nothing. The
 handicap principle proposes that signals stay honest when they cost more for weak individuals than for strong ones
 \citep{zahavi1975,grafen1990}, and later work argued that what matters is the cost of \emph{deviating} from honesty,
-not the cost paid by honest signalers \citep{lachmann2001,szamado2011}.
+not the cost paid by honest signalers \citep{lachmann2001,szamado2011}. The same tension arises wherever animals
+settle conflicts by signals, and the cost argument has been applied to human language as well \citep{lachmann2001}.
+
+Most of this theory comes from game-theoretic models that compare fixed strategies at equilibrium
+\citep{maynardsmith1973,grafen1990}. A cichlid hierarchy differs in ways those models leave out. A fish earns its color
+in contests during its life, knows rivals only through past encounters, and lives in a small population where the
+value of a bluff depends on how many others bluff. Models of hierarchy formation follow individuals and their
+histories through winner and loser effects \citep{sasaki2016,vanhaeringen2020}, but they do not let fake signals
+evolve. An agent-based model can combine both parts, since each fish carries its own strength, color and memory,
+encounters are random, and the amount of faking is inherited. Evolution can then be followed in a finite population,
+including outcomes with no equilibrium such as runaway inflation, while invasion tests of rare mutants tie the
+simulation back to the game-theoretic question of which strategies can enter.
 
 We used simulation to ask five questions, the first three with receivers that read color in a fixed way and the last
 two relaxing that assumption:
@@ -94,6 +98,8 @@ two relaxing that assumption:
 \item Does learning by watching other fish's contests change these outcomes?
 \item What happens when receivers can evolve how much they rely on color?
 \end{enumerate}
+Section~2 describes the model and Section~3 the experiments and statistics. Section~4 reports the outcome of each
+experiment, and Section~5 answers the five questions and discusses the limits of the approach.
 
 \section{The model}
 \begin{figure}[!b]
@@ -104,22 +110,24 @@ encounters. The deceit genotype $(a, b)$ evolves, and in the receiver experiment
 \label{fig:overview}
 \end{figure}
 A population of $N = 50$ fish lives through repeated generations (Fig.~\ref{fig:overview}). At the start of each one,
-every fish draws a hidden strength $s$ from a log-normal distribution, starts with fitness $F_0 = 10$ and earned color
+every fish draws a hidden strength $s$ from a log-normal distribution ($\ln s \sim \mathcal{N}(0, 0.5^2)$), starts with fitness $F_0 = 10$ and earned color
 $c = 0$, and expresses an amount of fake color (deceit) $d = \max(0,\ a + b \ln s)$. In the inherited genotype
 $(a, b)$, the intercept $a$ is a flat bluff that every carrier adds, and the slope $b$ sets how deceit depends on
 strength, so that weak fish fake more when $b < 0$ and strong fish do when $b > 0$. A fish's displayed color is
 $c + d$.
 
-Each generation has $T = 500$ encounters between randomly chosen pairs, and each fish in a pair decides to fight with
-probability
+Each generation has $T = 500$ encounters between randomly chosen pairs, and the two fish decide independently and at
+the same time, each fighting with probability
 \[
 P(\text{fight}) = \sigma\big(\beta_1 (c_i - \tilde c_j) + \beta_2 (R_{ii} - R_{ij})\big),
 \]
 where $\sigma$ is the logistic function, $c_i$ is the fish's own earned color, $\tilde c_j$ is the rival's
 \emph{displayed} color, and $R_{ii} - R_{ij}$ is how its rating of itself compares with its rating of the rival. The
-ratings are updated after each encounter with an Elo-style rule \citep{elo1978} and so work as memory: a fish's
-rating of itself rises after a win and falls after a loss, a winner-loser effect that drives hierarchy formation in
-earlier models \citep{sasaki2016,vanhaeringen2020}. Because each fish compares its own earned color with the rival's
+ratings start at zero each generation and are updated with an Elo-style rule \citep{elo1978}: after a fight or a
+one-sided flee, each participant $o$ raises its rating of the winner $w$ and lowers its rating of the loser $l$ by
+$K\,[1 - \sigma(R_{ow} - R_{ol})]$, with $K = 0.5$ after a fight and $K = 0.1$ after a flee. The ratings therefore
+work as memory, and a fish's rating of itself rises after a win and falls after a loss, a winner-loser effect that
+drives hierarchy formation in earlier models \citep{sasaki2016,vanhaeringen2020}. Because each fish compares its own earned color with the rival's
 display, faking makes rivals more likely to back down. An encounter ends in one of three ways:
 \begin{itemize}[leftmargin=*]
 \item If both fish fight, the stronger one wins with probability $s_i^\gamma / (s_i^\gamma + s_j^\gamma)$
@@ -155,16 +163,22 @@ correlation of 1 means the quantity ranks fish perfectly by strength, and we mea
 
 \section{Methods}
 \subsection{Experiments}
-The main experiments used five settings:
+All data come from the simulation, so there was no dataset to collect or curate. We set fight decisiveness and the
+color step in a short pilot, comparing $\gamma = 1, 3, 5$ at $\Delta c = 0.2$ and $\Delta c = 0.5$ at $\gamma = 1$, so that earned color
+would carry rank information, rather than fitting them to measured cichlid behavior. The main experiments used five
+settings:
 \begin{enumerate}[leftmargin=*]
 \item \emph{No signaling}, in which fish ignore color ($\beta_1 = 0$).
 \item \emph{Honest signaling}, in which fish read color but nobody fakes it. Neither this setting nor the first has
-mutation, so each generation is an independent repeat.
+mutation, so each generation is an independent repeat. We ran both with 10 replicates of 100 generations at fight
+costs 0, 0.5, 1.5 and 3, and again with one parameter changed at a time: $\gamma = 1, 5$, no rank memory
+($\beta_2 = 0$), $F_0 = 5, 20$ and $T = 250, 1000$.
 \item \emph{Invasion tests}, in which two mutants (4\% of the population) are placed among honest residents for one
 generation and we compare their fitness with the residents'. The mutant panel was a flat bluffer $(\delta, 0)$, a
 weak-fish bluffer $(0, -\delta)$ and a strength-scaled signaler $(0, +\delta)$, each at
-$\delta \in \{0.2, 0.5, 1\}$, and at five representative points we also searched a grid of $(a, b)$ combinations with
-a single mutant.
+$\delta \in \{0.2, 0.5, 1\}$, and at five representative points we also searched $a, b \in \{-0.5, -0.2, 0, 0.2, 0.5\}$ with
+a single mutant, adding values at twice the current extreme (for up to two rounds) whenever the best strategy lay
+on the edge of the grid.
 \item \emph{Free bluffing}, in which deceit evolves from $a = b = 0$ with $\kappa = 0$.
 \item \emph{Costly bluffing}, in which deceit evolves in the same way over a grid of 10 fight costs
 ($C_{\text{fight}}$ from 0 to 3) and 10 deceit costs ($\kappa = 0$ and 0.125 to 32, doubling). This $\kappa$ range runs
