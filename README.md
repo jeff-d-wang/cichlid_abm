@@ -4,7 +4,7 @@ An agent-based model of how color signals stay honest (or stop being honest) in 
 
 Cichlids settle many contests with color instead of combat. A fish that sees a brighter, stronger-looking rival can back down, and both fish skip a costly fight. That only works while color tracks strength. If a weak fish can fake bright color, bluffing pays, more fish bluff, and color stops carrying information. This project simulates that tension over many generations and asks what it takes to keep the signal honest.
 
-The full specification is in [cichlid_signaling_abm_plan.md](cichlid_signaling_abm_plan.md). The written report is in [report/](report/).
+The written report is in [report/](report/).
 
 ## Results
 
@@ -126,7 +126,6 @@ cd report && latexmk -pdf report.tex
 
 ```text
 cichlid_abm/
-├── cichlid_signaling_abm_plan.md  # Model specification and implementation plan
 ├── config.py         # SimConfig dataclass with JSON round-trip
 ├── model.py          # Simulation engine: encounters, Elo updates, deceit, reproduction
 ├── metrics.py        # Per-generation metrics, NaN-guarded
