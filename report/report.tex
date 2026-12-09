@@ -442,7 +442,7 @@ receivers. In the high-cost region almost no deceit is expressed, so the
 cost keeps signals honest while very little of it is actually paid, in line with the argument that the cost of
 deviating is what counts \citep{lachmann2001,szamado2011}.
 \item Watching other fish's contests slightly improves decisions but does not change how deceit evolves, likely
-(though we did not test this) because ratings spread by watching mostly duplicate what earned color already says.
+(though we did not directly test this) because ratings spread by watching mostly duplicate what earned color already says.
 \item Evolving receivers stop free bluffing from doing harm by ignoring color, not by removing deceit. Sensitivity
 rises under selection rather than drift when senders are honest, so its fall under free bluffing happens against that
 pressure. Without a cost, deceit then persists with no effect on behavior, while with a small cost, losing its audience
@@ -493,12 +493,12 @@ cichlids use \citep{grosenick2007} that we have not yet tested. A reserve term t
 separate caution in drained fish from boldness in successful ones.
 
 \begin{sloppypar}
-\textbf{Reproducibility:} All code is in the repository root, where running \texttt{python3 experiments.py} with
+\textbf{Reproducibility:} All code is at \url{https://github.com/jeff-d-wang/cichlid_abm}. From the repository root, running \texttt{python3 experiments.py} with
 \texttt{baseline\_calibration}, \texttt{invasion}, \texttt{deceit\_sweep}, \texttt{long\_horizons},
 \texttt{eavesdropping}, \texttt{receiver\_coevolution}, \texttt{reserve\_dependence} and
 \texttt{within\_generation\_death} regenerates every result from fixed
 seeds, with each run writing a manifest of its configuration, seeds, code version and package versions, and
-\texttt{python3 report/make\_figures.py} redraws or copies every figure the report uses into \texttt{report/figures}.
+\texttt{python3 report/make\_figures.py} redraws Figs.~\ref{fig:traj} and~\ref{fig:receivers}.
 \end{sloppypar}
 
 {\small
